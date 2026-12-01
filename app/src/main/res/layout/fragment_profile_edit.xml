@@ -86,15 +86,20 @@
             android:gravity="center_vertical"
             android:layout_marginTop="12dp">
 
-            <TextView
+            <EditText
+                android:id="@+id/usernameET"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="\@databaes"
                 android:textColor="#D9E9F7"
+                android:textColorHint="#9AAABD"
                 android:textSize="15sp"
                 android:textStyle="bold"
-                android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+                android:fontFamily="@font/inter_variablefont_opsz_wght"
+                android:backgroundTint="#607D8B"
+                android:singleLine="true"
+                android:inputType="text" />
 
             <Button
                 android:id="@+id/editUserBtn"
@@ -160,15 +165,6 @@
                     android:textColor="#D9E9F7"
                     android:textSize="13sp"
                     android:textStyle="bold"
-                    android:fontFamily="@font/inter_variablefont_opsz_wght"/>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Choose a picture that represents you."
-                    android:textColor="#9AAABD"
-                    android:textSize="10sp"
                     android:fontFamily="@font/inter_variablefont_opsz_wght"/>
 
                 <Button
