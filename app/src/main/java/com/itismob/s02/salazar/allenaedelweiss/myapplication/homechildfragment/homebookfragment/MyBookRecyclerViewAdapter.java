@@ -1,4 +1,3 @@
-
 package com.itismob.s02.salazar.allenaedelweiss.myapplication.homechildfragment.homebookfragment;
 
 import android.view.LayoutInflater;
@@ -10,6 +9,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.Book;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 
@@ -64,9 +64,15 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
 
         Book book = books.get(position);
 
-        if (book.getImageResId() != 0) {
-            holder.bookCoverIv.setImageResource(
-                    book.getImageResId());
+        if (holder.bookCoverIv != null) {
+            if (book.getCoverUrl() != null && !book.getCoverUrl().isEmpty()) {
+                Glide.with(holder.itemView.getContext())
+                        .load(book.getCoverUrl())
+                        .placeholder(R.drawable.the_maze_runner)
+                        .into(holder.bookCoverIv);
+            } else if (book.getImageResId() != 0) {
+                holder.bookCoverIv.setImageResource(book.getImageResId());
+            }
         }
 
         if (isFromFriends && holder.friendRatingTv != null) {

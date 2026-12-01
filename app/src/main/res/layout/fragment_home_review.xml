@@ -6,6 +6,19 @@
     android:layout_height="match_parent"
     android:background="#0F1720">
 
+    <TextView
+        android:id="@+id/noHomeReviewsTv"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:padding="24dp"
+        android:text="No reviews yet. Be the first to write a review!"
+        android:textAlignment="center"
+        android:textColor="#9AAABD"
+        android:textSize="16sp"
+        android:fontFamily="@font/inter_variablefont_opsz_wght"
+        android:visibility="gone" />
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/homeReviewScrollView"
         android:layout_width="match_parent"

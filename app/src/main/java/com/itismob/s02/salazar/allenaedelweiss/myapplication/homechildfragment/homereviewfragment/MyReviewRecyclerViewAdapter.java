@@ -9,9 +9,11 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.Review;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class MyReviewRecyclerViewAdapter extends RecyclerView.Adapter<MyReviewRecyclerViewAdapter.ViewHolder> {
@@ -20,7 +22,7 @@ public class MyReviewRecyclerViewAdapter extends RecyclerView.Adapter<MyReviewRe
         void onReviewClick(Review review);
     }
 
-    private final List<Review> items;
+    private final List<Review> items = new ArrayList<>();
     private final int layoutResId;
     private final OnReviewClickListener listener;
 
@@ -32,10 +34,20 @@ public class MyReviewRecyclerViewAdapter extends RecyclerView.Adapter<MyReviewRe
         this(items, layoutResId, null);
     }
 
-    public MyReviewRecyclerViewAdapter(List<Review> items, int layoutResId, OnReviewClickListener listener) {
-        this.items = items;
+    public MyReviewRecyclerViewAdapter(List<Review> initialItems, int layoutResId, OnReviewClickListener listener) {
+        if (initialItems != null) {
+            this.items.addAll(initialItems);
+        }
         this.layoutResId = layoutResId;
         this.listener = listener;
+    }
+
+    public void updateData(List<Review> newItems) {
+        this.items.clear();
+        if (newItems != null) {
+            this.items.addAll(newItems);
+        }
+        notifyDataSetChanged();
     }
 
     @NonNull
@@ -63,9 +75,18 @@ public class MyReviewRecyclerViewAdapter extends RecyclerView.Adapter<MyReviewRe
         if (holder.reviewLikesTV != null) {
             holder.reviewLikesTV.setText(String.format("%,d Likes", item.getLikes()));
         }
-        if (holder.reviewBookIV != null && item.getBookImage() != 0) {
-            holder.reviewBookIV.setImageResource(item.getBookImage());
+
+        if (holder.reviewBookIV != null) {
+            if (item.getCoverUrl() != null && !item.getCoverUrl().isEmpty()) {
+                Glide.with(holder.itemView.getContext())
+                        .load(item.getCoverUrl())
+                        .placeholder(R.drawable.the_maze_runner)
+                        .into(holder.reviewBookIV);
+            } else if (item.getBookImage() != 0) {
+                holder.reviewBookIV.setImageResource(item.getBookImage());
+            }
         }
+
         if (holder.friendNameTv != null && item.getFriendName() != null) {
             holder.friendNameTv.setText(item.getFriendName());
         }

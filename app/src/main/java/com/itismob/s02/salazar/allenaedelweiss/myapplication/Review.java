@@ -7,12 +7,17 @@ public class Review {
     private int likes, bookImage;
     private String friendName;
     private int friendPfp;
+    private String coverUrl;
 
     public Review(String date, String bookTitle, float rating, String content, int likes, int bookImage) {
-        this(date, bookTitle, rating, content, likes, bookImage, null, 0);
+        this(date, bookTitle, rating, content, likes, bookImage, null, 0, null);
     }
 
     public Review(String date, String bookTitle, float rating, String content, int likes, int bookImage, String friendName, int friendPfp) {
+        this(date, bookTitle, rating, content, likes, bookImage, friendName, friendPfp, null);
+    }
+
+    public Review(String date, String bookTitle, float rating, String content, int likes, int bookImage, String friendName, int friendPfp, String coverUrl) {
         this.date = date;
         this.bookTitle = bookTitle;
         this.rating = rating;
@@ -21,6 +26,7 @@ public class Review {
         this.bookImage = bookImage;
         this.friendName = friendName;
         this.friendPfp = friendPfp;
+        this.coverUrl = coverUrl;
     }
 
     public String getDate() {
@@ -53,5 +59,9 @@ public class Review {
 
     public int getFriendPfp() {
         return friendPfp;
+    }
+
+    public String getCoverUrl() {
+        return coverUrl;
     }
 }

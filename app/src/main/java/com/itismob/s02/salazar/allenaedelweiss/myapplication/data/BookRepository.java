@@ -239,4 +239,65 @@ public class BookRepository {
                             .addOnFailureListener(err -> callback.onError(err.getLocalizedMessage()));
                 });
     }
+
+    // 10. POPULAR BOOKS (queries books collection ordered by rating)
+    public void getPopularBooks(ResultCallback<List<BookDetail>> callback) {
+        firestore.collection("books")
+                .orderBy("rating", Query.Direction.DESCENDING)
+                .limit(10)
+                .get()
+                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookDetail.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // 11. USER READ PROGRESS ("Continue Reading")
+    public void getUserReadProgress(String userId, ResultCallback<List<ReadProgress>> callback) {
+        firestore.collection("readProgress")
+                .whereEqualTo("userId", userId)
+                .get()
+                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(ReadProgress.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // 12. FEATURED BOOKS FROM OPEN LIBRARY (uses 30-day OkHttp disk caching)
+    public void getFeaturedBooks(ResultCallback<List<com.itismob.s02.salazar.allenaedelweiss.myapplication.Book>> callback) {
+        openLibraryApi.searchBooks("subject:fiction", SEARCH_FIELDS, 10)
+                .enqueue(new Callback<SearchResponse>() {
+                    @Override
+                    public void onResponse(
+                            @NonNull Call<SearchResponse> call,
+                            @NonNull Response<SearchResponse> response
+                    ) {
+                        if (response.isSuccessful() && response.body() != null) {
+                            List<com.itismob.s02.salazar.allenaedelweiss.myapplication.Book> books = new java.util.ArrayList<>();
+                            for (SearchResponse.BookSearchDoc doc : response.body().getDocs()) {
+                                String title = doc.title != null ? doc.title : "Untitled";
+                                String author = doc.getPrimaryAuthor();
+                                int year = doc.firstPublishYear != null ? doc.firstPublishYear : 2020;
+                                String coverUrl = doc.buildCoverUrl("M");
+                                books.add(new com.itismob.s02.salazar.allenaedelweiss.myapplication.Book(
+                                        title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, com.itismob.s02.salazar.allenaedelweiss.myapplication.R.drawable.the_maze_runner, coverUrl
+                                ));
+                            }
+                            callback.onSuccess(books);
+                        } else {
+                            callback.onError("Failed to load featured books");
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<SearchResponse> call, @NonNull Throwable t) {
+                        callback.onError(t.getLocalizedMessage());
+                    }
+                });
+    }
+
+    // 13. LISTS (from Firestore list collection)
+    public void getLists(ResultCallback<List<BookList>> callback) {
+        firestore.collection("list")
+                .limit(20)
+                .get()
+                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookList.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
 }

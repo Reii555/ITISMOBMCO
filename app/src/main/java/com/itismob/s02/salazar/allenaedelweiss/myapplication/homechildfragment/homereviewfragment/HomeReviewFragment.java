@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -16,12 +17,26 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.HomeActivity;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.Review;
-import com.itismob.s02.salazar.allenaedelweiss.myapplication.ReviewDataGenerator;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.ReviewFragment;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookReview;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public class HomeReviewFragment extends Fragment {
+
+    private MyReviewRecyclerViewAdapter friendsAdapter;
+    private MyReviewRecyclerViewAdapter popularAdapter;
+    private BookRepository bookRepository;
+
+    private TextView noHomeReviewsTv;
+    private NestedScrollView homeReviewScrollView;
+    private LinearLayout stickyHeaderContainer;
 
     public HomeReviewFragment() {
         // Required empty public constructor
@@ -41,38 +56,46 @@ public class HomeReviewFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
+
+        noHomeReviewsTv = view.findViewById(R.id.noHomeReviewsTv);
+        homeReviewScrollView = view.findViewById(R.id.homeReviewScrollView);
+        stickyHeaderContainer = view.findViewById(R.id.stickyHeaderContainer);
+
         RecyclerView rvFriends = view.findViewById(R.id.homeReviewListFriendsRv);
         RecyclerView rvPopular = view.findViewById(R.id.homeReviewListPopularRv);
 
-        List<Review> friendReviews = ReviewDataGenerator.getFriendsReviews();
-        List<Review> popularReviews = ReviewDataGenerator.getPopularReviews();
+        friendsAdapter = new MyReviewRecyclerViewAdapter(new ArrayList<>(), R.layout.item_review_newfromfriends, review -> {
+            if (getActivity() instanceof HomeActivity) {
+                ((HomeActivity) getActivity()).navigateFragment(ReviewFragment.newInstance(review), true);
+            }
+        });
+
+        popularAdapter = new MyReviewRecyclerViewAdapter(new ArrayList<>(), R.layout.item_review_popular, review -> {
+            if (getActivity() instanceof HomeActivity) {
+                ((HomeActivity) getActivity()).navigateFragment(ReviewFragment.newInstance(review), true);
+            }
+        });
 
         if (rvFriends != null) {
             rvFriends.setLayoutManager(new LinearLayoutManager(getContext()));
             rvFriends.setNestedScrollingEnabled(false);
-            rvFriends.setAdapter(new MyReviewRecyclerViewAdapter(friendReviews, R.layout.item_review_newfromfriends, review -> {
-                if (getActivity() instanceof HomeActivity) {
-                    ((HomeActivity) getActivity()).navigateFragment(ReviewFragment.newInstance(review), true);
-                }
-            }));
+            rvFriends.setAdapter(friendsAdapter);
         }
 
         if (rvPopular != null) {
             rvPopular.setLayoutManager(new LinearLayoutManager(getContext()));
             rvPopular.setNestedScrollingEnabled(false);
-            rvPopular.setAdapter(new MyReviewRecyclerViewAdapter(popularReviews, R.layout.item_review_popular, review -> {
-                if (getActivity() instanceof HomeActivity) {
-                    ((HomeActivity) getActivity()).navigateFragment(ReviewFragment.newInstance(review), true);
-                }
-            }));
+            rvPopular.setAdapter(popularAdapter);
         }
 
-        NestedScrollView scrollView = view.findViewById(R.id.homeReviewScrollView);
-        View popularHeader = view.findViewById(R.id.popularThisWeekHeaderLayout);
-        TextView stickyHeaderTv = view.findViewById(R.id.stickyHeaderTv);
+        loadFirestoreReviews();
 
-        if (scrollView != null && popularHeader != null && stickyHeaderTv != null) {
-            scrollView.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener) (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+        TextView stickyHeaderTv = view.findViewById(R.id.stickyHeaderTv);
+        View popularHeader = view.findViewById(R.id.popularThisWeekHeaderLayout);
+
+        if (homeReviewScrollView != null && popularHeader != null && stickyHeaderTv != null) {
+            homeReviewScrollView.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener) (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
                 int popularTop = popularHeader.getTop();
                 if (scrollY >= popularTop) {
                     stickyHeaderTv.setText("Popular this week");
@@ -81,5 +104,71 @@ public class HomeReviewFragment extends Fragment {
                 }
             });
         }
+    }
+
+    private void loadFirestoreReviews() {
+        bookRepository.getDashboardFeed(new BookRepository.ResultCallback<List<BookReview>>() {
+            @Override
+            public void onSuccess(List<BookReview> firestoreReviews) {
+                if (!isAdded()) return;
+
+                if (firestoreReviews == null || firestoreReviews.isEmpty()) {
+                    showEmptyState();
+                    return;
+                }
+
+                SimpleDateFormat sdf = new SimpleDateFormat("MMMM d, yyyy", Locale.US);
+                List<Review> convertedList = new ArrayList<>();
+
+                for (BookReview br : firestoreReviews) {
+                    String dateStr = br.dateReviewed != null
+                            ? sdf.format(br.dateReviewed.toDate())
+                            : "Recently";
+
+                    convertedList.add(new Review(
+                            dateStr,
+                            br.bookTitle != null ? br.bookTitle : "Untitled",
+                            br.stars,
+                            br.reviewTxt != null ? br.reviewTxt : "",
+                            br.noLikes,
+                            R.drawable.the_maze_runner,
+                            br.username != null ? br.username : "User",
+                            R.drawable.otherpfp,
+                            br.coverImage
+                    ));
+                }
+
+                if (convertedList.isEmpty()) {
+                    showEmptyState();
+                } else {
+                    showContentState();
+                    List<Review> popularList = new ArrayList<>(convertedList);
+                    Collections.sort(popularList, (r1, r2) -> Integer.compare(r2.getLikes(), r1.getLikes()));
+
+                    friendsAdapter.updateData(convertedList);
+                    popularAdapter.updateData(popularList);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded()) return;
+                showEmptyState();
+            }
+        });
+    }
+
+    private void showEmptyState() {
+        if (noHomeReviewsTv != null) noHomeReviewsTv.setVisibility(View.VISIBLE);
+        if (homeReviewScrollView != null) homeReviewScrollView.setVisibility(View.GONE);
+        if (stickyHeaderContainer != null) stickyHeaderContainer.setVisibility(View.GONE);
+        friendsAdapter.updateData(new ArrayList<>());
+        popularAdapter.updateData(new ArrayList<>());
+    }
+
+    private void showContentState() {
+        if (noHomeReviewsTv != null) noHomeReviewsTv.setVisibility(View.GONE);
+        if (homeReviewScrollView != null) homeReviewScrollView.setVisibility(View.VISIBLE);
+        if (stickyHeaderContainer != null) stickyHeaderContainer.setVisibility(View.VISIBLE);
     }
 }

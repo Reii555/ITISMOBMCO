@@ -12,14 +12,19 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookReview;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.homechildfragment.homereviewfragment.MyReviewRecyclerViewAdapter;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public class BookInformationFragment extends Fragment {
 
-    // Book information views
     private TextView bookTitleTv;
     private TextView bookAuthorTv;
     private TextView publishDateTv;
@@ -28,9 +33,9 @@ public class BookInformationFragment extends Fragment {
     private TextView ratingTv;
     private TextView popularityTv;
 
-    // Book cover and back button
     private ImageView bookCoverIv;
     private ImageButton backBtn;
+    private BookRepository bookRepository;
 
     public BookInformationFragment() {
         super(R.layout.fragment_book_info);
@@ -42,6 +47,8 @@ public class BookInformationFragment extends Fragment {
             @Nullable Bundle savedInstanceState) {
 
         super.onViewCreated(view, savedInstanceState);
+
+        bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
 
         // Initialize views
         bookTitleTv = view.findViewById(R.id.bookTitleTv);
@@ -100,7 +107,7 @@ public class BookInformationFragment extends Fragment {
 
             // Display book cover
             if (coverUrl != null && !coverUrl.isEmpty()) {
-                com.bumptech.glide.Glide.with(this)
+                Glide.with(this)
                         .load(coverUrl)
                         .placeholder(R.drawable.the_maze_runner)
                         .into(bookCoverIv);
@@ -108,27 +115,56 @@ public class BookInformationFragment extends Fragment {
                 bookCoverIv.setImageResource(imageResId);
             }
 
-            // Display reviews specific to this book
-            List<Review> bookReviews = ReviewDataGenerator.getReviewsForBook(title);
-            if (bookReviews.isEmpty()) {
-                if (noReviewsTv != null) noReviewsTv.setVisibility(View.VISIBLE);
-                if (rvBookReviews != null) rvBookReviews.setVisibility(View.GONE);
-            } else {
-                if (noReviewsTv != null) noReviewsTv.setVisibility(View.GONE);
-                if (rvBookReviews != null) {
-                    rvBookReviews.setVisibility(View.VISIBLE);
-                    rvBookReviews.setLayoutManager(new LinearLayoutManager(getContext()));
-                    rvBookReviews.setNestedScrollingEnabled(false);
-                    rvBookReviews.setAdapter(new MyReviewRecyclerViewAdapter(bookReviews, R.layout.item_book_review, review -> {
-                        int containerId = getId() != 0 ? getId() : R.id.homeFragment;
-                        getParentFragmentManager()
-                                .beginTransaction()
-                                .replace(containerId, ReviewFragment.newInstance(review))
-                                .addToBackStack(null)
-                                .commit();
-                    }));
+            // Fetch live Firestore reviews for this book
+            String bookId = title.toLowerCase().replaceAll("[^a-z0-9]", "_");
+            bookRepository.getReviewsForBook(bookId, new BookRepository.ResultCallback<List<BookReview>>() {
+                @Override
+                public void onSuccess(List<BookReview> firestoreReviews) {
+                    if (!isAdded()) return;
+
+                    if (firestoreReviews != null && !firestoreReviews.isEmpty()) {
+                        SimpleDateFormat sdf = new SimpleDateFormat("MMMM d, yyyy", Locale.US);
+                        List<Review> convertedList = new ArrayList<>();
+                        for (BookReview br : firestoreReviews) {
+                            String dateStr = br.dateReviewed != null ? sdf.format(br.dateReviewed.toDate()) : "Recently";
+                            convertedList.add(new Review(
+                                    dateStr,
+                                    br.bookTitle != null ? br.bookTitle : title,
+                                    br.stars,
+                                    br.reviewTxt != null ? br.reviewTxt : "",
+                                    br.noLikes,
+                                    R.drawable.the_maze_runner,
+                                    br.username != null ? br.username : "User",
+                                    R.drawable.otherpfp,
+                                    br.coverImage
+                            ));
+                        }
+
+                        if (noReviewsTv != null) noReviewsTv.setVisibility(View.GONE);
+                        if (rvBookReviews != null) {
+                            rvBookReviews.setVisibility(View.VISIBLE);
+                            rvBookReviews.setLayoutManager(new LinearLayoutManager(getContext()));
+                            rvBookReviews.setNestedScrollingEnabled(false);
+                            rvBookReviews.setAdapter(new MyReviewRecyclerViewAdapter(convertedList, R.layout.item_book_review, review -> {
+                                int containerId = getId() != 0 ? getId() : R.id.homeFragment;
+                                getParentFragmentManager()
+                                        .beginTransaction()
+                                        .replace(containerId, ReviewFragment.newInstance(review))
+                                        .addToBackStack(null)
+                                        .commit();
+                            }));
+                        }
+                    } else {
+                        showEmptyReviews(rvBookReviews, noReviewsTv);
+                    }
                 }
-            }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded()) return;
+                    showEmptyReviews(rvBookReviews, noReviewsTv);
+                }
+            });
         }
 
         // Back button functionality
@@ -139,5 +175,10 @@ public class BookInformationFragment extends Fragment {
                 getActivity().getOnBackPressedDispatcher().onBackPressed();
             }
         });
+    }
+
+    private void showEmptyReviews(RecyclerView rvBookReviews, TextView noReviewsTv) {
+        if (noReviewsTv != null) noReviewsTv.setVisibility(View.VISIBLE);
+        if (rvBookReviews != null) rvBookReviews.setVisibility(View.GONE);
     }
 }

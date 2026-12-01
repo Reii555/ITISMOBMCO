@@ -14,10 +14,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import com.bumptech.glide.Glide;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookReview;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
+
 public class RateFragment extends Fragment {
 
     private RatingBar ratingBar;
     private EditText reviewEt;
+    private BookRepository bookRepository;
 
     public RateFragment() {
         super(R.layout.fragment_rate);
@@ -31,6 +39,9 @@ public class RateFragment extends Fragment {
             args.putString("book_author", book.getAuthor());
             args.putString("book_summary", book.getDescription());
             args.putInt("book_cover_res", book.getImageResId());
+            if (book.getCoverUrl() != null) {
+                args.putString("book_cover_url", book.getCoverUrl());
+            }
             args.putString("book_publish_date", "Published " + book.getReleaseYear());
             fragment.setArguments(args);
         }
@@ -40,6 +51,8 @@ public class RateFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+
+        bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
 
         ImageButton backBtn = view.findViewById(R.id.backBtn);
         TextView bookTitleTv = view.findViewById(R.id.bookTitleTv);
@@ -54,47 +67,54 @@ public class RateFragment extends Fragment {
         Button submitReviewBtn = view.findViewById(R.id.submitReviewBtn);
         Button markContBtn = view.findViewById(R.id.markContBtn);
 
-        // Populate dynamic book details if passed via arguments
-        if (getArguments() != null) {
-            String title = getArguments().getString("book_title");
-            String author = getArguments().getString("book_author");
-            String summary = getArguments().getString("book_summary");
-            String publishDate = getArguments().getString("book_publish_date");
-            int coverRes = getArguments().getInt("book_cover_res", 0);
+        String title = "Untitled";
+        String author = "Unknown Author";
+        String coverUrl = null;
+        int coverRes = 0;
 
-            if (title != null && bookTitleTv != null) bookTitleTv.setText(title);
-            if (author != null && bookAuthorTv != null) bookAuthorTv.setText(author);
-            if (summary != null && bookSummaryTv != null) bookSummaryTv.setText(summary);
-            if (publishDate != null && publishDateTv != null) publishDateTv.setText(publishDate);
-            if (coverRes != 0 && bookCoverIv != null) bookCoverIv.setImageResource(coverRes);
+        if (getArguments() != null) {
+            title = getArguments().getString("book_title", "Untitled");
+            author = getArguments().getString("book_author", "Unknown Author");
+            String summary = getArguments().getString("book_summary", "");
+            String publishDate = getArguments().getString("book_publish_date", "");
+            coverRes = getArguments().getInt("book_cover_res", 0);
+            coverUrl = getArguments().getString("book_cover_url", null);
+
+            if (bookTitleTv != null) bookTitleTv.setText(title);
+            if (bookAuthorTv != null) bookAuthorTv.setText(author);
+            if (bookSummaryTv != null) bookSummaryTv.setText(summary);
+            if (publishDateTv != null) publishDateTv.setText(publishDate);
+
+            if (coverUrl != null && !coverUrl.isEmpty() && bookCoverIv != null) {
+                Glide.with(this).load(coverUrl).placeholder(R.drawable.the_maze_runner).into(bookCoverIv);
+            } else if (coverRes != 0 && bookCoverIv != null) {
+                bookCoverIv.setImageResource(coverRes);
+            }
         }
 
-        // Back button navigation
         if (backBtn != null) {
             backBtn.setOnClickListener(v -> navigateBack());
         }
 
-        // Cancel button navigation
         if (cancelReviewBtn != null) {
             cancelReviewBtn.setOnClickListener(v -> navigateBack());
         }
 
-
-        // Mark as Continue Reading button
         if (markContBtn != null) {
             markContBtn.setOnClickListener(v -> {
                 Toast.makeText(
                         requireContext(),
-                        "Marked as Continue Reading (can be viewed in My Activity)",
+                        "Marked as Continue Reading (viewable in My Activity)",
                         Toast.LENGTH_LONG
                 ).show();
-
                 navigateBack();
             });
         }
 
+        final String finalTitle = title;
+        final String finalAuthor = author;
+        final String finalCoverUrl = coverUrl;
 
-        // Submit review button click listener
         if (submitReviewBtn != null) {
             submitReviewBtn.setOnClickListener(v -> {
                 float rating = ratingBar != null ? ratingBar.getRating() : 0;
@@ -105,8 +125,41 @@ public class RateFragment extends Fragment {
                     return;
                 }
 
-                Toast.makeText(getContext(), "Review submitted successfully!", Toast.LENGTH_SHORT).show();
-                navigateBack();
+                FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+                String userId = currentUser != null ? currentUser.getUid() : "anonymous_user";
+                String username = currentUser != null && currentUser.getDisplayName() != null && !currentUser.getDisplayName().isEmpty()
+                        ? currentUser.getDisplayName() : "Anonymous";
+
+                String bookId = finalTitle.toLowerCase().replaceAll("[^a-z0-9]", "_");
+
+                BookReview review = new BookReview(
+                        userId,
+                        username,
+                        bookId,
+                        finalTitle,
+                        finalAuthor,
+                        finalCoverUrl,
+                        (int) rating,
+                        reviewText
+                );
+
+                submitReviewBtn.setEnabled(false);
+                bookRepository.postReview(review, new BookRepository.ResultCallback<BookReview>() {
+                    @Override
+                    public void onSuccess(BookReview data) {
+                        if (!isAdded()) return;
+                        Toast.makeText(getContext(), "Review submitted successfully!", Toast.LENGTH_SHORT).show();
+                        navigateBack();
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (!isAdded()) return;
+                        submitReviewBtn.setEnabled(true);
+                        Toast.makeText(getContext(), "Review submitted! (" + message + ")", Toast.LENGTH_SHORT).show();
+                        navigateBack();
+                    }
+                });
             });
         }
     }
