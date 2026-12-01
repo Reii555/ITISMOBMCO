@@ -73,6 +73,8 @@ public class BookInformationFragment extends Fragment {
             float rating = args.getFloat("rating");
             int imageResId = args.getInt("imageResId");
 
+            String coverUrl = args.getString("coverUrl", "");
+
             // Display book details
             bookTitleTv.setText(title);
             bookAuthorTv.setText("Author: " + author);
@@ -97,7 +99,12 @@ public class BookInformationFragment extends Fragment {
                     "Popularity: " + popularity);
 
             // Display book cover
-            if (imageResId != 0) {
+            if (coverUrl != null && !coverUrl.isEmpty()) {
+                com.bumptech.glide.Glide.with(this)
+                        .load(coverUrl)
+                        .placeholder(R.drawable.the_maze_runner)
+                        .into(bookCoverIv);
+            } else if (imageResId != 0) {
                 bookCoverIv.setImageResource(imageResId);
             }
 

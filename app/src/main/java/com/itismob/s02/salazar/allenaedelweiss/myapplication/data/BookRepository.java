@@ -1,0 +1,242 @@
+package com.itismob.s02.salazar.allenaedelweiss.myapplication.data;
+
+import androidx.annotation.NonNull;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.WriteBatch;
+import java.util.Collections;
+import java.util.List;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
+public class BookRepository {
+    private static final String SEARCH_FIELDS = "key,title,author_name,cover_i,first_publish_year";
+
+    private final OpenLibraryApi openLibraryApi;
+    private final FirebaseFirestore firestore;
+
+    public interface ResultCallback<T> {
+        void onSuccess(T data);
+        void onError(String message);
+    }
+
+    public BookRepository(OpenLibraryApi openLibraryApi) {
+        this.openLibraryApi = openLibraryApi;
+        this.firestore = FirebaseFirestore.getInstance();
+    }
+
+    // 1. SEARCH: Open Library API + OkHttp 30-day cache
+    public void searchBooks(String query, ResultCallback<List<SearchResponse.BookSearchDoc>> callback) {
+        String cleaned = query != null ? query.trim() : "";
+        if (cleaned.length() < 2) {
+            callback.onSuccess(Collections.emptyList());
+            return;
+        }
+
+        openLibraryApi.searchBooks(cleaned, SEARCH_FIELDS, 20)
+                .enqueue(new Callback<SearchResponse>() {
+                    @Override
+                    public void onResponse(
+                            @NonNull Call<SearchResponse> call,
+                            @NonNull Response<SearchResponse> response
+                    ) {
+                        if (response.isSuccessful() && response.body() != null) {
+                            callback.onSuccess(response.body().getDocs());
+                        } else {
+                            callback.onError("Search failed (HTTP " + response.code() + ")");
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<SearchResponse> call, @NonNull Throwable t) {
+                        callback.onError("Network error: " + t.getLocalizedMessage());
+                    }
+                });
+    }
+
+    // 2. BOOK DETAILS: Check Firestore books/{bookId} first -> fallback to Open Library once
+    public void getBookDetails(
+            String bookId,
+            String fallbackTitle,
+            String fallbackAuthor,
+            String fallbackCoverUrl,
+            String fallbackPublishDate,
+            ResultCallback<BookDetail> callback
+    ) {
+        DocumentReference bookRef = firestore.collection("books").document(bookId);
+
+        bookRef.get().addOnSuccessListener(snapshot -> {
+            if (snapshot.exists()) {
+                BookDetail cached = snapshot.toObject(BookDetail.class);
+                if (cached != null) {
+                    callback.onSuccess(cached);
+                    return;
+                }
+            }
+
+            // Not in Firestore yet -> fetch once from Open Library and save to Firestore
+            openLibraryApi.getWorkDetails(bookId).enqueue(new Callback<WorkDetailResponse>() {
+                @Override
+                public void onResponse(
+                        @NonNull Call<WorkDetailResponse> call,
+                        @NonNull Response<WorkDetailResponse> response
+                ) {
+                    if (response.isSuccessful() && response.body() != null) {
+                        WorkDetailResponse remote = response.body();
+                        String title = remote.title != null ? remote.title : fallbackTitle;
+                        String coverUrl = fallbackCoverUrl;
+                        if (coverUrl == null && remote.covers != null && !remote.covers.isEmpty()) {
+                            coverUrl = "https://covers.openlibrary.org/b/id/"
+                                    + remote.covers.get(0) + "-L.jpg?default=false";
+                        }
+                        String desc = (remote.description != null && remote.description.text != null)
+                                ? remote.description.text
+                                : "No synopsis available.";
+                        List<String> genres = Collections.emptyList();
+                        if (remote.subjects != null) {
+                            genres = remote.subjects.subList(0, Math.min(6, remote.subjects.size()));
+                        }
+
+                        BookDetail newBook = new BookDetail(
+                                bookId, title, fallbackAuthor, genres, desc, fallbackPublishDate, coverUrl
+                        );
+                        bookRef.set(newBook); // Lazy-save to Firestore for all users
+                        callback.onSuccess(newBook);
+                    } else {
+                        callback.onError("Could not load book (HTTP " + response.code() + ")");
+                    }
+                }
+
+                @Override
+                public void onFailure(@NonNull Call<WorkDetailResponse> call, @NonNull Throwable t) {
+                    callback.onError("Network error: " + t.getLocalizedMessage());
+                }
+            });
+        }).addOnFailureListener(e ->
+                callback.onError("Firestore error: " + e.getLocalizedMessage()));
+    }
+
+    // 3. POST REVIEW: Atomically saves review, updates books.rating, and marks readProgress as "reviewed"
+    public void postReview(BookReview review, ResultCallback<BookReview> callback) {
+        DocumentReference reviewRef = firestore.collection("reviews").document();
+        DocumentReference bookRef = firestore.collection("books").document(review.bookId);
+        String progressDocId = review.userId + "_" + review.bookId;
+        DocumentReference progressRef = firestore.collection("readProgress").document(progressDocId);
+
+        review.reviewId = reviewRef.getId();
+
+        firestore.runTransaction(transaction -> {
+                    DocumentSnapshot bookSnap = transaction.get(bookRef);
+
+                    // Calculate new average rating on books/{bookId}
+                    if (bookSnap.exists()) {
+                        Double currentRating = bookSnap.getDouble("rating");
+                        Long currentCount = bookSnap.getLong("reviewCount");
+                        float oldAvg = currentRating != null ? currentRating.floatValue() : 0f;
+                        int oldCount = currentCount != null ? currentCount.intValue() : 0;
+
+                        int newCount = oldCount + 1;
+                        float newAvg = ((oldAvg * oldCount) + review.stars) / newCount;
+                        transaction.update(bookRef, "rating", newAvg, "reviewCount", newCount);
+                    }
+
+                    // Write review & set readProgress status to "reviewed"
+                    transaction.set(reviewRef, review);
+                    ReadProgress progress = new ReadProgress(
+                            progressDocId, review.userId, review.bookId, "reviewed",
+                            review.bookTitle, review.bookAuthor, review.coverImage
+                    );
+                    transaction.set(progressRef, progress);
+                    return review;
+                }).addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError("Failed to post review: " + e.getLocalizedMessage()));
+    }
+
+    // 4. DASHBOARD & BOOK REVIEWS
+    public void getDashboardFeed(ResultCallback<List<BookReview>> callback) {
+        firestore.collection("reviews")
+                .orderBy("dateReviewed", Query.Direction.DESCENDING)
+                .limit(20)
+                .get()
+                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookReview.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void getReviewsForBook(String bookId, ResultCallback<List<BookReview>> callback) {
+        firestore.collection("reviews")
+                .whereEqualTo("bookId", bookId)
+                .orderBy("dateReviewed", Query.Direction.DESCENDING)
+                .limit(20)
+                .get()
+                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookReview.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // 5. READ PROGRESS ("continue reading" / "reviewed")
+    public void saveReadProgress(ReadProgress progress, ResultCallback<Void> callback) {
+        String docId = progress.userId + "_" + progress.bookId;
+        progress.readingId = docId;
+        firestore.collection("readProgress").document(docId)
+                .set(progress)
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // 6. LIKED REVIEWS (atomic like/unlike + counter update)
+    public void toggleReviewLike(String userId, String reviewId, boolean shouldLike, ResultCallback<Void> callback) {
+        String likeDocId = userId + "_" + reviewId;
+        DocumentReference likeRef = firestore.collection("likedReviews").document(likeDocId);
+        DocumentReference reviewRef = firestore.collection("reviews").document(reviewId);
+
+        WriteBatch batch = firestore.batch();
+        if (shouldLike) {
+            batch.set(likeRef, new LikedReview(likeDocId, userId, reviewId));
+            batch.update(reviewRef, "noLikes", FieldValue.increment(1));
+        } else {
+            batch.delete(likeRef);
+            batch.update(reviewRef, "noLikes", FieldValue.increment(-1));
+        }
+        batch.commit()
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // 7. COMMENTS ON REVIEWS
+    public void postComment(CommentReview comment, ResultCallback<CommentReview> callback) {
+        DocumentReference ref = firestore.collection("commentReview").document();
+        comment.commentId = ref.getId();
+        ref.set(comment)
+                .addOnSuccessListener(unused -> callback.onSuccess(comment))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // 8. CUSTOM LISTS
+    public void saveBookList(BookList list, ResultCallback<BookList> callback) {
+        DocumentReference ref = (list.listId == null || list.listId.isEmpty())
+                ? firestore.collection("list").document()
+                : firestore.collection("list").document(list.listId);
+        list.listId = ref.getId();
+        ref.set(list)
+                .addOnSuccessListener(unused -> callback.onSuccess(list))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // 9. FOLLOWING
+    public void followUser(String currentUserId, String targetUserId, ResultCallback<Void> callback) {
+        firestore.collection("following").document(currentUserId)
+                .update("following", FieldValue.arrayUnion(targetUserId))
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> {
+                    // Create document if first follow
+                    Following f = new Following(currentUserId, currentUserId, Collections.singletonList(targetUserId));
+                    firestore.collection("following").document(currentUserId)
+                            .set(f)
+                            .addOnSuccessListener(callback::onSuccess)
+                            .addOnFailureListener(err -> callback.onError(err.getLocalizedMessage()));
+                });
+    }
+}

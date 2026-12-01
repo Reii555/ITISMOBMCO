@@ -3,7 +3,7 @@ package com.itismob.s02.salazar.allenaedelweiss.myapplication;
 import java.io.Serializable;
 
 public class Book implements Serializable {
-    private String title, author, description, genre;
+    private String title, author, description, genre, coverUrl;
     private int imageResId, releaseYear, popularity;
     private float rating;
 
@@ -11,9 +11,13 @@ public class Book implements Serializable {
         this(title, author, description, "General", 2020, 1000, rating, imageResId);
     }
 
-    // Full 8-parameter constructor
     public Book(String title, String author, String description, String genre,
                 int releaseYear, int popularity, float rating, int imageResId) {
+        this(title, author, description, genre, releaseYear, popularity, rating, imageResId, null);
+    }
+
+    public Book(String title, String author, String description, String genre,
+                int releaseYear, int popularity, float rating, int imageResId, String coverUrl) {
         this.title = title;
         this.author = author;
         this.description = description;
@@ -22,6 +26,7 @@ public class Book implements Serializable {
         this.popularity = popularity;
         this.rating = rating;
         this.imageResId = imageResId;
+        this.coverUrl = coverUrl;
     }
 
     public String getTitle() {
@@ -54,5 +59,13 @@ public class Book implements Serializable {
 
     public int getImageResId() {
         return imageResId;
+    }
+
+    public String getCoverUrl() {
+        return coverUrl;
+    }
+
+    public void setCoverUrl(String coverUrl) {
+        this.coverUrl = coverUrl;
     }
 }

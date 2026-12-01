@@ -2,6 +2,8 @@ package com.itismob.s02.salazar.allenaedelweiss.myapplication;
 
 import android.content.DialogInterface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -20,6 +22,10 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.SearchResponse;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -27,7 +33,6 @@ import java.util.List;
 public class SearchFragment extends Fragment {
 
     private EditText searchInputET;
-    //for add rating to avoid confusion between search tab and add rating
     private TextView searchTitleTv;
     private LinearLayout optionReleaseDate;
     private LinearLayout optionGenre;
@@ -37,8 +42,11 @@ public class SearchFragment extends Fragment {
     private RecyclerView rvSearchResults;
     private SearchAdapter searchAdapter;
 
-    private final List<Book> allBooks = new ArrayList<>();
+    private BookRepository bookRepository;
+    private final Handler searchHandler = new Handler(Looper.getMainLooper());
+    private Runnable searchRunnable;
 
+    private final List<Book> allBooks = new ArrayList<>();
     private boolean isForRating = false;
 
     public SearchFragment() {
@@ -70,6 +78,8 @@ public class SearchFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
+
         allBooks.clear();
         allBooks.addAll(BookDataGenerator.getRecentActivityBooks());
         allBooks.addAll(BookDataGenerator.getContinueReadingBooks());
@@ -84,10 +94,10 @@ public class SearchFragment extends Fragment {
 
         searchTitleTv = view.findViewById(R.id.searchTitleTv);
 
-        if(isForRating){
+        if (isForRating) {
             searchTitleTv.setText("Find Books to Rate");
         } else {
-            searchInputET.setText("Search");
+            searchTitleTv.setText("Search");
         }
 
         searchAdapter = new SearchAdapter(new ArrayList<>(), book -> {
@@ -104,12 +114,13 @@ public class SearchFragment extends Fragment {
                 bundle.putString("author", book.getAuthor());
                 bundle.putString("description", book.getDescription());
                 bundle.putString("genre", book.getGenre());
-
                 bundle.putInt("releaseYear", book.getReleaseYear());
                 bundle.putInt("popularity", book.getPopularity());
-
                 bundle.putFloat("rating", book.getRating());
                 bundle.putInt("imageResId", book.getImageResId());
+                if (book.getCoverUrl() != null) {
+                    bundle.putString("coverUrl", book.getCoverUrl());
+                }
 
                 BookInformationFragment fragment = new BookInformationFragment();
                 fragment.setArguments(bundle);
@@ -128,7 +139,7 @@ public class SearchFragment extends Fragment {
         searchInputET.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 String query = searchInputET.getText().toString().trim();
-                performSearch(query);
+                performLiveSearch(query);
                 return true;
             }
             return false;
@@ -140,7 +151,19 @@ public class SearchFragment extends Fragment {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                filterResults(s.toString());
+                String query = s.toString().trim();
+                if (searchRunnable != null) {
+                    searchHandler.removeCallbacks(searchRunnable);
+                }
+
+                if (query.length() < 2) {
+                    browseSectionContainer.setVisibility(View.VISIBLE);
+                    rvSearchResults.setVisibility(View.GONE);
+                } else {
+                    // Debounce 400ms
+                    searchRunnable = () -> performLiveSearch(query);
+                    searchHandler.postDelayed(searchRunnable, 400);
+                }
             }
 
             @Override
@@ -153,33 +176,68 @@ public class SearchFragment extends Fragment {
         optionHighestRated.setOnClickListener(v -> handleBrowseCategory("Highest rated"));
     }
 
-    private void performSearch(String query) {
-        if (query.isEmpty()) {
-            Toast.makeText(getContext(), "Please enter a search term", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        filterResults(query);
-    }
-
-    private void filterResults(String query) {
-        if (query.trim().isEmpty()) {
+    private void performLiveSearch(String query) {
+        if (query == null || query.trim().length() < 2) {
             browseSectionContainer.setVisibility(View.VISIBLE);
             rvSearchResults.setVisibility(View.GONE);
-        } else {
-            browseSectionContainer.setVisibility(View.GONE);
-            rvSearchResults.setVisibility(View.VISIBLE);
+            return;
+        }
 
-            List<Book> matchingBooks = new ArrayList<>();
-            for (Book book : allBooks) {
-                if (book.getTitle().toLowerCase().contains(query.toLowerCase()) ||
+        browseSectionContainer.setVisibility(View.GONE);
+        rvSearchResults.setVisibility(View.VISIBLE);
+
+        bookRepository.searchBooks(query, new BookRepository.ResultCallback<List<SearchResponse.BookSearchDoc>>() {
+            @Override
+            public void onSuccess(List<SearchResponse.BookSearchDoc> docs) {
+                if (!isAdded()) return;
+
+                List<Book> searchResults = new ArrayList<>();
+                for (SearchResponse.BookSearchDoc doc : docs) {
+                    String title = doc.title != null ? doc.title : "Untitled";
+                    String author = doc.getPrimaryAuthor();
+                    int year = doc.firstPublishYear != null ? doc.firstPublishYear : 2020;
+                    String coverUrl = doc.buildCoverUrl("M");
+                    String description = "First published in " + year + " • Work ID: " + doc.getWorkId();
+
+                    searchResults.add(new Book(
+                            title,
+                            author,
+                            description,
+                            "General",
+                            year,
+                            1000,
+                            0f,
+                            R.drawable.the_maze_runner,
+                            coverUrl
+                    ));
+                }
+
+                if (searchResults.isEmpty()) {
+                    filterLocalResults(query);
+                } else {
+                    searchAdapter.updateData(searchResults);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded()) return;
+                filterLocalResults(query);
+            }
+        });
+    }
+
+    private void filterLocalResults(String query) {
+        List<Book> matchingBooks = new ArrayList<>();
+        for (Book book : allBooks) {
+            if (book.getTitle().toLowerCase().contains(query.toLowerCase()) ||
                     book.getAuthor().toLowerCase().contains(query.toLowerCase()) ||
                     book.getDescription().toLowerCase().contains(query.toLowerCase()) ||
                     book.getGenre().toLowerCase().contains(query.toLowerCase())) {
-                    matchingBooks.add(book);
-                }
+                matchingBooks.add(book);
             }
-            searchAdapter.updateData(matchingBooks);
         }
+        searchAdapter.updateData(matchingBooks);
     }
 
     private void handleBrowseCategory(String category) {
@@ -189,9 +247,9 @@ public class SearchFragment extends Fragment {
                         new String[]{"Newest release first", "Oldest release first"},
                         (dialog, which) -> {
                             List<Book> sortedBooks = new ArrayList<>(allBooks);
-                            if (which == 0) { // Newest
+                            if (which == 0) {
                                 Collections.sort(sortedBooks, (b1, b2) -> Integer.compare(b2.getReleaseYear(), b1.getReleaseYear()));
-                            } else { // Oldest
+                            } else {
                                 Collections.sort(sortedBooks, (b1, b2) -> Integer.compare(b1.getReleaseYear(), b2.getReleaseYear()));
                             }
                             displayCategoryResults(sortedBooks);
@@ -203,9 +261,9 @@ public class SearchFragment extends Fragment {
                         new String[]{"Alphabetical (A - Z)", "Reverse Alphabetical (Z - A)"},
                         (dialog, which) -> {
                             List<Book> sortedBooks = new ArrayList<>(allBooks);
-                            if (which == 0) { // A-Z
+                            if (which == 0) {
                                 Collections.sort(sortedBooks, (b1, b2) -> b1.getGenre().compareToIgnoreCase(b2.getGenre()));
-                            } else { // Z-A
+                            } else {
                                 Collections.sort(sortedBooks, (b1, b2) -> b2.getGenre().compareToIgnoreCase(b1.getGenre()));
                             }
                             displayCategoryResults(sortedBooks);
@@ -217,9 +275,9 @@ public class SearchFragment extends Fragment {
                         new String[]{"Most popular first (Descending)", "Least popular first (Ascending)"},
                         (dialog, which) -> {
                             List<Book> sortedBooks = new ArrayList<>(allBooks);
-                            if (which == 0) { // High to Low
+                            if (which == 0) {
                                 Collections.sort(sortedBooks, (b1, b2) -> Integer.compare(b2.getPopularity(), b1.getPopularity()));
-                            } else { // Low to High
+                            } else {
                                 Collections.sort(sortedBooks, (b1, b2) -> Integer.compare(b1.getPopularity(), b2.getPopularity()));
                             }
                             displayCategoryResults(sortedBooks);
@@ -231,9 +289,9 @@ public class SearchFragment extends Fragment {
                         new String[]{"Highest rated first (Descending)", "Lowest rated first (Ascending)"},
                         (dialog, which) -> {
                             List<Book> sortedBooks = new ArrayList<>(allBooks);
-                            if (which == 0) { // High to Low
+                            if (which == 0) {
                                 Collections.sort(sortedBooks, (b1, b2) -> Float.compare(b2.getRating(), b1.getRating()));
-                            } else { // Low to High
+                            } else {
                                 Collections.sort(sortedBooks, (b1, b2) -> Float.compare(b1.getRating(), b2.getRating()));
                             }
                             displayCategoryResults(sortedBooks);
@@ -255,5 +313,11 @@ public class SearchFragment extends Fragment {
         searchAdapter.updateData(books);
     }
 
-
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (searchRunnable != null) {
+            searchHandler.removeCallbacks(searchRunnable);
+        }
+    }
 }

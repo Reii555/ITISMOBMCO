@@ -9,6 +9,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,8 +57,16 @@ public class SearchAdapter extends RecyclerView.Adapter<SearchAdapter.ViewHolder
         holder.bookAuthorTv.setText(book.getAuthor());
         holder.bookDescriptionTv.setText(book.getDescription());
 
-        if (book.getImageResId() != 0) {
+        if (book.getCoverUrl() != null && !book.getCoverUrl().isEmpty()) {
+            Glide.with(holder.itemView.getContext())
+                    .load(book.getCoverUrl())
+                    .placeholder(R.drawable.the_maze_runner)
+                    .error(R.drawable.the_maze_runner)
+                    .into(holder.bookCoverIv);
+        } else if (book.getImageResId() != 0) {
             holder.bookCoverIv.setImageResource(book.getImageResId());
+        } else {
+            holder.bookCoverIv.setImageResource(R.drawable.the_maze_runner);
         }
 
         holder.itemView.setOnClickListener(v -> {
