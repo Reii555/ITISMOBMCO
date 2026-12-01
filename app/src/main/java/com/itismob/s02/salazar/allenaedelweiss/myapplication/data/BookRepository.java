@@ -7,6 +7,8 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.WriteBatch;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
+
 import java.util.Collections;
 import java.util.List;
 import retrofit2.Call;
@@ -260,7 +262,7 @@ public class BookRepository {
     }
 
     // 12. FEATURED BOOKS FROM OPEN LIBRARY (uses 30-day OkHttp disk caching)
-    public void getFeaturedBooks(ResultCallback<List<com.itismob.s02.salazar.allenaedelweiss.myapplication.Book>> callback) {
+    public void getFeaturedBooks(ResultCallback<List<Book>> callback) {
         openLibraryApi.searchBooks("subject:fiction", SEARCH_FIELDS, 10)
                 .enqueue(new Callback<SearchResponse>() {
                     @Override
@@ -269,14 +271,14 @@ public class BookRepository {
                             @NonNull Response<SearchResponse> response
                     ) {
                         if (response.isSuccessful() && response.body() != null) {
-                            List<com.itismob.s02.salazar.allenaedelweiss.myapplication.Book> books = new java.util.ArrayList<>();
+                            List<Book> books = new java.util.ArrayList<>();
                             for (SearchResponse.BookSearchDoc doc : response.body().getDocs()) {
                                 String title = doc.title != null ? doc.title : "Untitled";
                                 String author = doc.getPrimaryAuthor();
                                 int year = doc.firstPublishYear != null ? doc.firstPublishYear : 2020;
                                 String coverUrl = doc.buildCoverUrl("M");
-                                books.add(new com.itismob.s02.salazar.allenaedelweiss.myapplication.Book(
-                                        title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, com.itismob.s02.salazar.allenaedelweiss.myapplication.R.drawable.the_maze_runner, coverUrl
+                                books.add(new Book(
+                                        null, title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, com.itismob.s02.salazar.allenaedelweiss.myapplication.R.drawable.the_maze_runner, coverUrl
                                 ));
                             }
                             callback.onSuccess(books);

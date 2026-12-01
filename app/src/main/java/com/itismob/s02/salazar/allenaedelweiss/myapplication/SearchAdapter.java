@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 import java.util.ArrayList;
 import java.util.List;

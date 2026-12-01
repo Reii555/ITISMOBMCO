@@ -1,5 +1,7 @@
 package com.itismob.s02.salazar.allenaedelweiss.myapplication;
 
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;

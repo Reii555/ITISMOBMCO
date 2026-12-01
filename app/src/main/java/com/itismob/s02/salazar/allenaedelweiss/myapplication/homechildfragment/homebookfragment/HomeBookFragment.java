@@ -16,7 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.itismob.s02.salazar.allenaedelweiss.myapplication.Book;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.BookInformationFragment;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.HomeActivity;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
@@ -122,6 +122,7 @@ public class HomeBookFragment extends Fragment {
                     List<Book> continueBooks = new ArrayList<>();
                     for (ReadProgress rp : progressList) {
                         continueBooks.add(new Book(
+                                null,
                                 rp.bookTitle != null ? rp.bookTitle : "Untitled",
                                 rp.bookAuthor != null ? rp.bookAuthor : "Unknown Author",
                                 "",
@@ -174,6 +175,7 @@ public class HomeBookFragment extends Fragment {
                         if (!seenTitles.contains(title)) {
                             seenTitles.add(title);
                             recentBooks.add(new Book(
+                                    null,
                                     title,
                                     br.bookAuthor != null ? br.bookAuthor : "Unknown Author",
                                     br.reviewTxt != null ? br.reviewTxt : "",

@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 public class ProfileProfileFragment extends Fragment {
 
@@ -80,8 +81,22 @@ public class ProfileProfileFragment extends Fragment {
 
             requireActivity().finish();
         });
-    }
 
+        // EDIT PROFILE
+        Button editBtn = view.findViewById(R.id.editBtn);
+
+        editBtn.setOnClickListener(v -> {
+
+            EditProfileFragment fragment = new EditProfileFragment();
+
+            getParentFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.profileChildFragment, fragment)
+                    .addToBackStack(null)
+                    .commit();
+
+        });
+    }
 
     private void openBookInfo(Book book) {
 

@@ -13,7 +13,6 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -25,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.SearchResponse;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -200,6 +200,7 @@ public class SearchFragment extends Fragment {
                     String description = "First published in " + year + " • Work ID: " + doc.getWorkId();
 
                     searchResults.add(new Book(
+                            null,
                             title,
                             author,
                             description,

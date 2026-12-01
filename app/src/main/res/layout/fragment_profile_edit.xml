@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#0F1720"
+    android:paddingHorizontal="20dp"
+    tools:context=".ProfileFragment">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/backBtn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back"
+            android:src="@android:drawable/ic_media_previous"
+            app:tint="#D9E9F7" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:text="Edit Profile"
+            android:textColor="#D9E9F7"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#2B3A4A"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginTop="28dp"
+        android:layout_marginBottom="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Profile Information"
+            android:textColor="#D9E9F7"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#172331"
+        android:padding="18dp"
+        android:layout_marginBottom="14dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="USERNAME"
+            android:textColor="#9AAABD"
+            android:textSize="10sp"
+            android:letterSpacing="0.08"
+            android:textStyle="bold"
+            android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="12dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="\@databaes"
+                android:textColor="#D9E9F7"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+            <Button
+                android:id="@+id/editUserBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:backgroundTint="#34485C"
+                android:text="Edit"
+                android:textColor="#D9E9F7"
+                android:textSize="11sp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="20dp"/>
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- Profile Picture Card -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#172331"
+        android:padding="18dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="PROFILE PICTURE"
+            android:textColor="#9AAABD"
+            android:textSize="10sp"
+            android:letterSpacing="0.08"
+            android:textStyle="bold"
+            android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="14dp">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/profileImageIV"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:src="@drawable/profile"
+                android:scaleType="centerCrop"
+                android:contentDescription="Profile picture"
+                app:shapeAppearanceOverlay="@style/CircleImage"/>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Your photo"
+                    android:textColor="#D9E9F7"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Choose a picture that represents you."
+                    android:textColor="#9AAABD"
+                    android:textSize="10sp"
+                    android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+                <Button
+                    android:id="@+id/editProfileBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="#34485C"
+                    android:text="Change image"
+                    android:textColor="#D9E9F7"
+                    android:textSize="10sp"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="14dp"/>
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</LinearLayout>

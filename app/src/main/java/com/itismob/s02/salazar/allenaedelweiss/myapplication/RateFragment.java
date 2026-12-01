@@ -20,6 +20,7 @@ import com.google.firebase.auth.FirebaseUser;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookReview;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 public class RateFragment extends Fragment {
 
