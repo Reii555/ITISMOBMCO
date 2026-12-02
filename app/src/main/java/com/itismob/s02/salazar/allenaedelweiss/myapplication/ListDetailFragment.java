@@ -105,9 +105,24 @@ public class ListDetailFragment extends Fragment {
             if (btnDeleteList != null) btnDeleteList.setVisibility(View.GONE);
         }
 
+        View.OnClickListener openAuthorProfileListener = v -> {
+            if (getActivity() instanceof HomeActivity) {
+                ((HomeActivity) getActivity()).navigateFragment(new OtherUserProfileFragment(), true);
+            } else if (getParentFragmentManager() != null) {
+                getParentFragmentManager()
+                        .beginTransaction()
+                        .replace(R.id.homeFragment, new OtherUserProfileFragment())
+                        .addToBackStack(null)
+                        .commit();
+            }
+        };
+
         // Populate header & author details
         if (tvTitle != null) tvTitle.setText(currentList.getTitle());
-        if (tvAuthorName != null) tvAuthorName.setText(currentList.getUsername());
+        if (tvAuthorName != null) {
+            tvAuthorName.setText(currentList.getUsername());
+            tvAuthorName.setOnClickListener(openAuthorProfileListener);
+        }
         if (tvDescription != null) tvDescription.setText(currentList.getDescription());
         if (tvCredit != null) tvCredit.setText(currentList.getCredit());
         if (tvLikes != null) tvLikes.setText("♥  " + currentList.getLikes() + " likes");
@@ -118,6 +133,7 @@ public class ListDetailFragment extends Fragment {
             } else {
                 ivAuthorAvatar.setImageResource(R.drawable.otherpfp);
             }
+            ivAuthorAvatar.setOnClickListener(openAuthorProfileListener);
         }
 
         updateBackdrop();

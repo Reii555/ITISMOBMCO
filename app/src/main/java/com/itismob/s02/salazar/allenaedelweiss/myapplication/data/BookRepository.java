@@ -7,8 +7,10 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.WriteBatch;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import retrofit2.Call;
@@ -242,6 +244,29 @@ public class BookRepository {
                 });
     }
 
+    public void unfollowUser(String currentUserId, String targetUserId, ResultCallback<Void> callback) {
+        firestore.collection("following").document(currentUserId)
+                .update("following", FieldValue.arrayRemove(targetUserId))
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void isFollowingUser(String currentUserId, String targetUserId, ResultCallback<Boolean> callback) {
+        firestore.collection("following").document(currentUserId)
+                .get()
+                .addOnSuccessListener((DocumentSnapshot snapshot) -> {
+                    if (snapshot.exists() && snapshot.get("following") != null) {
+                        List<?> list = (List<?>) snapshot.get("following");
+                        if (list != null && list.contains(targetUserId)) {
+                            callback.onSuccess(true);
+                            return;
+                        }
+                    }
+                    callback.onSuccess(false);
+                })
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
     // 10. POPULAR BOOKS (queries books collection ordered by rating)
     public void getPopularBooks(ResultCallback<List<BookDetail>> callback) {
         firestore.collection("books")
@@ -271,14 +296,14 @@ public class BookRepository {
                             @NonNull Response<SearchResponse> response
                     ) {
                         if (response.isSuccessful() && response.body() != null) {
-                            List<Book> books = new java.util.ArrayList<>();
+                            List<Book> books = new ArrayList<>();
                             for (SearchResponse.BookSearchDoc doc : response.body().getDocs()) {
                                 String title = doc.title != null ? doc.title : "Untitled";
                                 String author = doc.getPrimaryAuthor();
                                 int year = doc.firstPublishYear != null ? doc.firstPublishYear : 2020;
                                 String coverUrl = doc.buildCoverUrl("M");
                                 books.add(new Book(
-                                        null, title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, com.itismob.s02.salazar.allenaedelweiss.myapplication.R.drawable.the_maze_runner, coverUrl
+                                        null, title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, R.drawable.the_maze_runner, coverUrl
                                 ));
                             }
                             callback.onSuccess(books);

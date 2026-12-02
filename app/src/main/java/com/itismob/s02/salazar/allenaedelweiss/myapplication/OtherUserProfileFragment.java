@@ -19,6 +19,10 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 import java.util.ArrayList;
@@ -28,6 +32,7 @@ public class OtherUserProfileFragment extends Fragment {
 
     private RecentActivityAdapter activityAdapter;
     private RecentReviewsAdapter reviewsAdapter;
+    private BookRepository bookRepository;
 
     private List<Book> recentBooks = new ArrayList<>();
     private List<Review> recentReviews = new ArrayList<>();
@@ -39,6 +44,11 @@ public class OtherUserProfileFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+
+        bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        String currentUserId = currentUser != null ? currentUser.getUid() : "anonymous_user";
+        String targetUserId = "deartheodosia";
 
         // back button
         ImageButton btnBack = view.findViewById(R.id.btnBack);
@@ -52,21 +62,52 @@ public class OtherUserProfileFragment extends Fragment {
 
         // follow toggle
         Button btnFollow = view.findViewById(R.id.btnFollow);
-        btnFollow.setOnClickListener(v -> {
-            if (btnFollow.getText().toString().equalsIgnoreCase("Follow")) {
-                btnFollow.setText("Following");
-                btnFollow.setBackgroundTintList(
-                        ColorStateList.valueOf(
-                                Color.parseColor("#5B7C99")));
-                Toast.makeText(getContext(), "You are now following this user", Toast.LENGTH_SHORT).show();
-            } else {
-                btnFollow.setText("Follow");
-                btnFollow.setBackgroundTintList(
-                        ColorStateList.valueOf(
-                                Color.parseColor("#243B53")));
-                Toast.makeText(getContext(), "Unfollowed", Toast.LENGTH_SHORT).show();
-            }
-        });
+        if (btnFollow != null) {
+            bookRepository.isFollowingUser(currentUserId, targetUserId, new BookRepository.ResultCallback<Boolean>() {
+                @Override
+                public void onSuccess(Boolean isFollowing) {
+                    if (isFollowing != null && isFollowing) {
+                        btnFollow.setText("Following");
+                        btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#5B7C99")));
+                    } else {
+                        btnFollow.setText("Follow");
+                        btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#243B53")));
+                    }
+                }
+
+                @Override
+                public void onError(String message) {}
+            });
+
+            btnFollow.setOnClickListener(v -> {
+                boolean isFollowingCurrently = btnFollow.getText().toString().equalsIgnoreCase("Following");
+                if (!isFollowingCurrently) {
+                    btnFollow.setText("Following");
+                    btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#5B7C99")));
+                    Toast.makeText(getContext(), "You are now following this user", Toast.LENGTH_SHORT).show();
+
+                    bookRepository.followUser(currentUserId, targetUserId, new BookRepository.ResultCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void data) {}
+
+                        @Override
+                        public void onError(String message) {}
+                    });
+                } else {
+                    btnFollow.setText("Follow");
+                    btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#243B53")));
+                    Toast.makeText(getContext(), "Unfollowed", Toast.LENGTH_SHORT).show();
+
+                    bookRepository.unfollowUser(currentUserId, targetUserId, new BookRepository.ResultCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void data) {}
+
+                        @Override
+                        public void onError(String message) {}
+                    });
+                }
+            });
+        }
 
         // setup recyclerviews
         RecyclerView recentActivityRv = view.findViewById(R.id.recentActivityRecyclerView);
@@ -226,6 +267,7 @@ public class OtherUserProfileFragment extends Fragment {
         static class VH extends RecyclerView.ViewHolder {
             TextView username, review, likeCount;
             RatingBar rating;
+            ImageView likeBtn;
 
             VH(@NonNull View v) {
                 super(v);
@@ -233,6 +275,7 @@ public class OtherUserProfileFragment extends Fragment {
                 review = v.findViewById(R.id.commentReviewTv);
                 likeCount = v.findViewById(R.id.likeCountCommentTv);
                 rating = v.findViewById(R.id.commentRating);
+                likeBtn = v.findViewById(R.id.likeBtnCommentIv);
             }
         }
 
@@ -251,6 +294,28 @@ public class OtherUserProfileFragment extends Fragment {
             h.review.setText(item.comment);
             h.likeCount.setText(item.likeCount);
             h.rating.setRating(item.rating);
+
+            if (h.likeBtn != null) {
+                h.likeBtn.setOnClickListener(v -> {
+                    boolean isCurrentlyLiked = Boolean.TRUE.equals(v.getTag());
+                    boolean newLikedState = !isCurrentlyLiked;
+                    v.setTag(newLikedState);
+                    h.likeBtn.setAlpha(newLikedState ? 1.0f : 0.6f);
+
+                    String reviewId = "user_review_" + Math.abs((item.username + "_" + item.comment).hashCode());
+                    BookRepository repo = new BookRepository(OpenLibraryClient.getInstance(v.getContext()));
+                    FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+                    String uid = user != null ? user.getUid() : "anonymous_user";
+
+                    repo.toggleReviewLike(uid, reviewId, newLikedState, new BookRepository.ResultCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void unused) {}
+
+                        @Override
+                        public void onError(String message) {}
+                    });
+                });
+            }
 
             // handles click
             h.itemView.setOnClickListener(v -> {

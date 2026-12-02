@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.HomeActivity;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.ListDetailFragment;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.OtherUserProfileFragment;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.UserList;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.homechildfragment.homebookfragment.MyBookRecyclerViewAdapter;
@@ -66,12 +67,30 @@ public class MyListRecyclerViewAdapter extends RecyclerView.Adapter<MyListRecycl
             holder.creditTv.setText(userList.getCredit());
         }
 
+        View.OnClickListener openProfileListener = v -> {
+            if (v.getContext() instanceof HomeActivity) {
+                ((HomeActivity) v.getContext()).navigateFragment(new OtherUserProfileFragment(), true);
+            } else if (v.getContext() instanceof AppCompatActivity) {
+                AppCompatActivity activity = (AppCompatActivity) v.getContext();
+                activity.getSupportFragmentManager()
+                        .beginTransaction()
+                        .replace(R.id.homeFragment, new OtherUserProfileFragment())
+                        .addToBackStack(null)
+                        .commit();
+            }
+        };
+
         if (holder.avatarIv != null) {
             if (userList.getAvatarResId() != 0) {
                 holder.avatarIv.setImageResource(userList.getAvatarResId());
             } else {
                 holder.avatarIv.setImageResource(R.drawable.otherpfp);
             }
+            holder.avatarIv.setOnClickListener(openProfileListener);
+        }
+
+        if (holder.usernameTv != null) {
+            holder.usernameTv.setOnClickListener(openProfileListener);
         }
 
         if (holder.postersRv != null && userList.getBooks() != null) {
