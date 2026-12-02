@@ -73,7 +73,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:contentDescription="Like comment"
-                android:src="@drawable/ic_heart" />
+                android:src="@drawable/ic_heart_not" />
 
             <TextView
                 android:id="@+id/likeCountCommentTv"
