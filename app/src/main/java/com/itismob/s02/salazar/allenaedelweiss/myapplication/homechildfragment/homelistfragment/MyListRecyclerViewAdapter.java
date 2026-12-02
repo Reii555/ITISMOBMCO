@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.HomeActivity;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.ListDetailFragment;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.UserList;
@@ -25,6 +26,16 @@ public class MyListRecyclerViewAdapter extends RecyclerView.Adapter<MyListRecycl
 
     public MyListRecyclerViewAdapter(List<UserList> userLists) {
         this.userLists = userLists;
+    }
+
+    public void updateData(List<UserList> newLists) {
+        if (this.userLists != null) {
+            this.userLists.clear();
+            if (newLists != null) {
+                this.userLists.addAll(newLists);
+            }
+            notifyDataSetChanged();
+        }
     }
 
     @NonNull
@@ -77,11 +88,13 @@ public class MyListRecyclerViewAdapter extends RecyclerView.Adapter<MyListRecycl
             ListDetailFragment fragment = new ListDetailFragment();
             fragment.setArguments(bundle);
 
-            if (v.getContext() instanceof AppCompatActivity) {
+            if (v.getContext() instanceof HomeActivity) {
+                ((HomeActivity) v.getContext()).navigateFragment(fragment, true);
+            } else if (v.getContext() instanceof AppCompatActivity) {
                 AppCompatActivity activity = (AppCompatActivity) v.getContext();
                 activity.getSupportFragmentManager()
                         .beginTransaction()
-                        .replace(R.id.homeChildFragment, fragment)
+                        .replace(R.id.homeFragment, fragment)
                         .addToBackStack(null)
                         .commit();
             }

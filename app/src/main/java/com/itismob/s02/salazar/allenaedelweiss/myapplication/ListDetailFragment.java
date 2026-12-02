@@ -5,9 +5,11 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -17,10 +19,25 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.imageview.ShapeableImageView;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookList;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.homechildfragment.homebookfragment.MyBookRecyclerViewAdapter;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class ListDetailFragment extends Fragment {
+
+    private UserList currentList;
+    private MyBookRecyclerViewAdapter posterAdapter;
+    private RecyclerView rvPosters;
+    private TextView tvNoBooks;
+    private ImageView ivBackdrop;
+    private BookRepository bookRepository;
 
     public ListDetailFragment() {
         // Required empty public constructor
@@ -44,20 +61,21 @@ public class ListDetailFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        UserList userList = null;
+        bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
+
         if (getArguments() != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                userList = getArguments().getSerializable("userList", UserList.class);
+                currentList = getArguments().getSerializable("userList", UserList.class);
             } else {
-                userList = (UserList) getArguments().getSerializable("userList");
+                currentList = (UserList) getArguments().getSerializable("userList");
             }
         }
 
-        if (userList == null) {
+        if (currentList == null) {
             return;
         }
 
-        ImageView ivBackdrop = view.findViewById(R.id.ivBackdrop);
+        ivBackdrop = view.findViewById(R.id.ivBackdrop);
         ShapeableImageView ivAuthorAvatar = view.findViewById(R.id.ivAuthorAvatar);
         TextView tvAuthorName = view.findViewById(R.id.tvAuthorName);
         TextView tvTitle = view.findViewById(R.id.tvListDetailTitle);
@@ -65,32 +83,31 @@ public class ListDetailFragment extends Fragment {
         TextView tvCredit = view.findViewById(R.id.tvListDetailCredit);
         TextView tvLikes = view.findViewById(R.id.tvListDetailLikes);
         LinearLayout llTagsContainer = view.findViewById(R.id.llTagsContainer);
-        RecyclerView rvPosters = view.findViewById(R.id.rvListPosters);
+        Button btnAddBooks = view.findViewById(R.id.btnAddBooksToDetailList);
+        tvNoBooks = view.findViewById(R.id.tvListDetailNoBooks);
+        rvPosters = view.findViewById(R.id.rvListPosters);
 
         // Populate header & author details
-        if (tvTitle != null) tvTitle.setText(userList.getTitle());
-        if (tvAuthorName != null) tvAuthorName.setText(userList.getUsername());
-        if (tvDescription != null) tvDescription.setText(userList.getDescription());
-        if (tvCredit != null) tvCredit.setText(userList.getCredit());
-        if (tvLikes != null) tvLikes.setText("♥  " + userList.getLikes() + " likes");
+        if (tvTitle != null) tvTitle.setText(currentList.getTitle());
+        if (tvAuthorName != null) tvAuthorName.setText(currentList.getUsername());
+        if (tvDescription != null) tvDescription.setText(currentList.getDescription());
+        if (tvCredit != null) tvCredit.setText(currentList.getCredit());
+        if (tvLikes != null) tvLikes.setText("♥  " + currentList.getLikes() + " likes");
 
         if (ivAuthorAvatar != null) {
-            if (userList.getAvatarResId() != 0) {
-                ivAuthorAvatar.setImageResource(userList.getAvatarResId());
+            if (currentList.getAvatarResId() != 0) {
+                ivAuthorAvatar.setImageResource(currentList.getAvatarResId());
             } else {
                 ivAuthorAvatar.setImageResource(R.drawable.otherpfp);
             }
         }
 
-        // Set backdrop image using the first book cover
-        if (ivBackdrop != null && userList.getBooks() != null && !userList.getBooks().isEmpty()) {
-            ivBackdrop.setImageResource(userList.getBooks().get(0).getImageResId());
-        }
+        updateBackdrop();
 
         // Populate tags dynamically
-        if (llTagsContainer != null && userList.getTags() != null) {
+        if (llTagsContainer != null && currentList.getTags() != null) {
             llTagsContainer.removeAllViews();
-            for (String tag : userList.getTags()) {
+            for (String tag : currentList.getTags()) {
                 MaterialCardView card = new MaterialCardView(requireContext());
                 LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -113,16 +130,131 @@ public class ListDetailFragment extends Fragment {
             }
         }
 
-        // Populate 3-column posters grid
-        if (rvPosters != null && userList.getBooks() != null) {
-            rvPosters.setLayoutManager(new GridLayoutManager(requireContext(), 3));
-            rvPosters.setNestedScrollingEnabled(false);
-            rvPosters.setAdapter(new MyBookRecyclerViewAdapter(
-                    userList.getBooks(),
-                    false,
-                    this::openBookInformation
-            ));
+        // Add Books Button Listener
+        if (btnAddBooks != null) {
+            btnAddBooks.setOnClickListener(v -> openBookSearchSelectionDialog());
         }
+
+        // Render 3-column posters grid
+        renderPostersGrid();
+    }
+
+    private void openBookSearchSelectionDialog() {
+        BookSearchSelectDialogFragment searchDialog = new BookSearchSelectDialogFragment();
+
+        List<BookList.BookSummary> existingSummaries = new ArrayList<>();
+        if (currentList.getBooks() != null) {
+            for (Book b : currentList.getBooks()) {
+                existingSummaries.add(new BookList.BookSummary(
+                        b.getBookId() != null ? b.getBookId() : b.getTitle(),
+                        b.getTitle(),
+                        b.getAuthor(),
+                        b.getCoverUrl()
+                ));
+            }
+        }
+        searchDialog.setAlreadyAddedBookIds(existingSummaries);
+
+        searchDialog.setOnBookSelectedListener(summary -> {
+            Book newBook = new Book(
+                    summary.bookId,
+                    summary.title,
+                    summary.author,
+                    "",
+                    "General",
+                    2020,
+                    1000,
+                    0f,
+                    R.drawable.the_maze_runner,
+                    summary.coverImage
+            );
+
+            if (currentList.getBooks() == null) {
+                // Initialize if empty
+                currentList = new UserList(
+                        currentList.getTitle(),
+                        currentList.getUsername(),
+                        currentList.getAvatarResId(),
+                        currentList.getDescription(),
+                        currentList.getCredit(),
+                        new ArrayList<>(),
+                        currentList.getLikes(),
+                        currentList.getTags()
+                );
+            }
+
+            currentList.getBooks().add(newBook);
+            updateBackdrop();
+            renderPostersGrid();
+            saveListToFirestore();
+        });
+
+        searchDialog.show(getChildFragmentManager(), "BookSearchSelectDialog");
+    }
+
+    private void updateBackdrop() {
+        if (ivBackdrop != null && currentList.getBooks() != null && !currentList.getBooks().isEmpty()) {
+            Book firstBook = currentList.getBooks().get(0);
+            if (firstBook.getCoverUrl() != null && !firstBook.getCoverUrl().isEmpty()) {
+                com.bumptech.glide.Glide.with(this)
+                        .load(firstBook.getCoverUrl())
+                        .placeholder(R.drawable.the_maze_runner)
+                        .into(ivBackdrop);
+            } else if (firstBook.getImageResId() != 0) {
+                ivBackdrop.setImageResource(firstBook.getImageResId());
+            }
+        }
+    }
+
+    private void renderPostersGrid() {
+        List<Book> books = currentList.getBooks();
+        if (books == null || books.isEmpty()) {
+            if (tvNoBooks != null) tvNoBooks.setVisibility(View.VISIBLE);
+            if (rvPosters != null) rvPosters.setVisibility(View.GONE);
+        } else {
+            if (tvNoBooks != null) tvNoBooks.setVisibility(View.GONE);
+            if (rvPosters != null) {
+                rvPosters.setVisibility(View.VISIBLE);
+                rvPosters.setLayoutManager(new GridLayoutManager(requireContext(), 3));
+                rvPosters.setNestedScrollingEnabled(false);
+                posterAdapter = new MyBookRecyclerViewAdapter(books, false, this::openBookInformation);
+                rvPosters.setAdapter(posterAdapter);
+            }
+        }
+    }
+
+    private void saveListToFirestore() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        String userId = user != null ? user.getUid() : "anonymous";
+
+        List<BookList.BookSummary> summaries = new ArrayList<>();
+        if (currentList.getBooks() != null) {
+            for (Book b : currentList.getBooks()) {
+                String id = b.getBookId() != null ? b.getBookId() : b.getTitle().toLowerCase().replaceAll("[^a-z0-9]", "_");
+                summaries.add(new BookList.BookSummary(id, b.getTitle(), b.getAuthor(), b.getCoverUrl()));
+            }
+        }
+
+        BookList list = new BookList(
+                userId,
+                currentList.getTitle(),
+                currentList.getDescription(),
+                currentList.getTags(),
+                summaries
+        );
+
+        bookRepository.saveBookList(list, new BookRepository.ResultCallback<BookList>() {
+            @Override
+            public void onSuccess(BookList data) {
+                if (isAdded()) {
+                    Toast.makeText(requireContext(), "List updated with new book!", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+            }
+        });
     }
 
     private void openBookInformation(Book book) {
@@ -135,6 +267,9 @@ public class ListDetailFragment extends Fragment {
         bundle.putInt("popularity", book.getPopularity());
         bundle.putFloat("rating", book.getRating());
         bundle.putInt("imageResId", book.getImageResId());
+        if (book.getCoverUrl() != null) {
+            bundle.putString("coverUrl", book.getCoverUrl());
+        }
 
         BookInformationFragment fragment = new BookInformationFragment();
         fragment.setArguments(bundle);

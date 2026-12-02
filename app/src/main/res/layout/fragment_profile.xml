@@ -1,28 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     tools:context=".ProfileFragment"
     android:orientation="vertical"
     android:background="#0F1720">
 
+    <!-- Top Action Bar with Plus button -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginTop="24dp"
-        android:layout_marginBottom="8dp">
+        android:gravity="center_vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="20dp"
+        android:paddingBottom="8dp">
 
+        <TextView
+            android:id="@+id/tvHeaderTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Profile"
+            android:textColor="#D9E9F7"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:fontFamily="@font/dmseriftext_regular" />
+
+        <ImageButton
+            android:id="@+id/btnAddListTop"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_input_add"
+            app:tint="#D9E9F7"
+            android:contentDescription="Add New List" />
+
+    </LinearLayout>
+
+    <!-- 3 Tabs Navigation Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="4dp">
+
+        <!-- Tab 1: Profile -->
         <LinearLayout
+            android:id="@+id/tabProfileContainer"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
             android:gravity="center"
             android:clickable="true"
-            android:focusable="true"
-            android:background="?attr/selectableItemBackgroundBorderless">
+            android:focusable="true">
 
             <Button
                 android:id="@+id/profileBtn"
@@ -30,9 +65,8 @@
                 android:layout_height="wrap_content"
                 android:text="Profile"
                 android:textColor="#D9E9F7"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:fontFamily="@font/inter_variablefont_opsz_wght"
-                android:layout_weight="1"
                 android:background="?android:attr/selectableItemBackgroundBorderless"/>
 
             <View
@@ -44,29 +78,59 @@
 
         </LinearLayout>
 
+        <!-- Tab 2: My Activity -->
         <LinearLayout
+            android:id="@+id/tabActivityContainer"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
             android:gravity="center"
             android:clickable="true"
-            android:focusable="true"
-            android:background="?attr/selectableItemBackgroundBorderless">
+            android:focusable="true">
 
             <Button
                 android:id="@+id/myActivityBtn"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="My Activity"
-                android:textColor="#D9E9F7"
-                android:textSize="18sp"
+                android:textColor="#5B7C99"
+                android:textSize="16sp"
                 android:fontFamily="@font/inter_variablefont_opsz_wght"
-                android:layout_weight="1"
                 android:background="?android:attr/selectableItemBackgroundBorderless"/>
 
             <View
                 android:id="@+id/myActivityUnderline"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:background="#F7F8FA"
+                android:visibility="invisible" />
+
+        </LinearLayout>
+
+        <!-- Tab 3: Lists -->
+        <LinearLayout
+            android:id="@+id/tabListsContainer"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:clickable="true"
+            android:focusable="true">
+
+            <Button
+                android:id="@+id/listsBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Lists"
+                android:textColor="#5B7C99"
+                android:textSize="16sp"
+                android:fontFamily="@font/inter_variablefont_opsz_wght"
+                android:background="?android:attr/selectableItemBackgroundBorderless"/>
+
+            <View
+                android:id="@+id/listsUnderline"
                 android:layout_width="match_parent"
                 android:layout_height="3dp"
                 android:background="#F7F8FA"
@@ -80,13 +144,12 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="#2B3A4A"
-        android:layout_marginBottom="28dp"/>
+        android:layout_marginBottom="16dp"/>
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/profileChildFragment"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
-
 
 </LinearLayout>

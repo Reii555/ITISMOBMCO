@@ -47,6 +47,11 @@ The app reads `FIREBASE_EMULATOR_HOST` from your project's `local.properties` fi
    ```bash
    firebase emulators:start
    ```
+   or preferrebly
+   ```bash
+   firebase emulators:start --project wormboxd
+   ```
+3. 
 3. Once started, you will see output similar to this:
    ```text
    ┌─────────────────────────────────────────────────────────────┐
