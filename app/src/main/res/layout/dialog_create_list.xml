@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:background="#14181C">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Create New List"
+        android:textColor="#FFFFFF"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:fontFamily="@font/dmseriftext_regular"
+        android:layout_marginBottom="16dp" />
+
+    <!-- List Title Input -->
+    <EditText
+        android:id="@+id/etListTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="List Title (e.g. My Favorite Sci-Fi Books)"
+        android:textColorHint="#9AAABD"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp"
+        android:padding="12dp"
+        android:background="@drawable/bg_edit_text"
+        android:layout_marginBottom="12dp" />
+
+    <!-- List Description Input -->
+    <EditText
+        android:id="@+id/etListDescription"
+        android:layout_width="match_parent"
+        android:layout_height="70dp"
+        android:hint="Description (optional)..."
+        android:textColorHint="#9AAABD"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:padding="12dp"
+        android:gravity="top|start"
+        android:background="@drawable/bg_edit_text"
+        android:layout_marginBottom="12dp" />
+
+    <!-- List Tags Input -->
+    <EditText
+        android:id="@+id/etListTags"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Tags separated by commas (e.g. scifi, favorites)"
+        android:textColorHint="#9AAABD"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:padding="12dp"
+        android:background="@drawable/bg_edit_text"
+        android:layout_marginBottom="16dp" />
+
+    <!-- ADD BOOKS HEADER ROW -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="8dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Books in List"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:fontFamily="@font/inter_variablefont_opsz_wght" />
+
+        <Button
+            android:id="@+id/btnAddBooksFromSearch"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:backgroundTint="#2A3A4E"
+            android:text="+ Add Books"
+            android:textColor="#D9E9F7"
+            android:textSize="12sp"
+            android:paddingHorizontal="14dp"
+            android:minHeight="0dp"
+            android:minWidth="0dp" />
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvNoBooksInList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="No books added yet. Tap '+ Add Books' above to search Open Library!"
+        android:textColor="#9AAABD"
+        android:textSize="12sp"
+        android:layout_marginBottom="12dp" />
+
+    <!-- HORIZONTAL RECYCLERVIEW OF SELECTED BOOKS -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvSelectedBooks"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+        android:layout_marginBottom="20dp"
+        tools:listitem="@layout/item_book_popular" />
+
+    <!-- BUTTONS ROW -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="end">
+
+        <Button
+            android:id="@+id/btnCancelList"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="Cancel"
+            android:textColor="#9AAABD"
+            android:backgroundTint="#2C3440"
+            android:layout_marginEnd="8dp" />
+
+        <Button
+            android:id="@+id/btnSaveList"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="Save List"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#1D4E68" />
+
+    </LinearLayout>
+
+</LinearLayout>

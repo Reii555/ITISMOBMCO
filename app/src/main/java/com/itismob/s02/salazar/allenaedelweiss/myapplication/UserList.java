@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class UserList implements Serializable {
+    private String listId;
+    private String userId;
     private String title;
     private String username;
     private int avatarResId;
@@ -17,10 +19,16 @@ public class UserList implements Serializable {
     private List<String> tags;
 
     public UserList(String title, String username, int avatarResId, String description, String credit, List<Book> books) {
-        this(title, username, avatarResId, description, credit, books, 0, new ArrayList<>());
+        this(null, null, title, username, avatarResId, description, credit, books, 0, new ArrayList<>());
     }
 
     public UserList(String title, String username, int avatarResId, String description, String credit, List<Book> books, int likes, List<String> tags) {
+        this(null, null, title, username, avatarResId, description, credit, books, likes, tags);
+    }
+
+    public UserList(String listId, String userId, String title, String username, int avatarResId, String description, String credit, List<Book> books, int likes, List<String> tags) {
+        this.listId = listId;
+        this.userId = userId;
         this.title = title;
         this.username = username;
         this.avatarResId = avatarResId;
@@ -29,6 +37,14 @@ public class UserList implements Serializable {
         this.books = books;
         this.likes = likes;
         this.tags = tags != null ? tags : new ArrayList<>();
+    }
+
+    public String getListId() {
+        return listId;
+    }
+
+    public String getUserId() {
+        return userId;
     }
 
     public String getTitle() {
