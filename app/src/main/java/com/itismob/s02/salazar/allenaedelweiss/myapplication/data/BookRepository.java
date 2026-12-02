@@ -302,4 +302,15 @@ public class BookRepository {
                 .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookList.class)))
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
+
+    // 14. GET REVIEWS BY SPECIFIC USER
+    public void getUserReviews(String userId, ResultCallback<List<BookReview>> callback) {
+        firestore.collection("reviews")
+                .whereEqualTo("userId", userId)
+                .orderBy("dateReviewed", Query.Direction.DESCENDING)
+                .limit(20)
+                .get()
+                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookReview.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
 }
