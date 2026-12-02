@@ -10,20 +10,27 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
-import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 import java.util.List;
 
 public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecyclerViewAdapter.ViewHolder> {
 
+    public interface OnBookClickListener {
+        void onBookClick(Book book);
+    }
+
+    public interface OnBookRemoveListener {
+        void onBookRemove(Book book);
+    }
+
     private final List<Book> books;
     private final boolean isFromFriends;
     private final OnBookClickListener listener;
 
-    public interface OnBookClickListener {
-        void onBookClick(Book book);
-    }
+    private boolean isEditMode = false;
+    private OnBookRemoveListener removeListener;
 
     public MyBookRecyclerViewAdapter(List<Book> books) {
         this(books, false, null);
@@ -41,6 +48,12 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
         this.books = books;
         this.isFromFriends = isFromFriends;
         this.listener = listener;
+    }
+
+    public void setEditMode(boolean editMode, OnBookRemoveListener removeListener) {
+        this.isEditMode = editMode;
+        this.removeListener = removeListener;
+        notifyDataSetChanged();
     }
 
     @NonNull
@@ -75,6 +88,19 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
             }
         }
 
+        if (holder.ivRemoveBadge != null) {
+            if (isEditMode) {
+                holder.ivRemoveBadge.setVisibility(View.VISIBLE);
+                holder.ivRemoveBadge.setOnClickListener(v -> {
+                    if (removeListener != null) {
+                        removeListener.onBookRemove(book);
+                    }
+                });
+            } else {
+                holder.ivRemoveBadge.setVisibility(View.GONE);
+            }
+        }
+
         if (isFromFriends && holder.friendRatingTv != null) {
 
             int stars = Math.round(book.getRating());
@@ -90,7 +116,7 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
 
         // Book click listener
         holder.itemView.setOnClickListener(v -> {
-            if (listener != null) {
+            if (listener != null && !isEditMode) {
                 listener.onBookClick(book);
             }
         });
@@ -106,6 +132,7 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
         public final ImageView bookCoverIv;
         public final ImageView friendAvatarIv;
         public final TextView friendRatingTv;
+        public final ImageView ivRemoveBadge;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -113,6 +140,7 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
             bookCoverIv = itemView.findViewById(R.id.bookCoverIv);
             friendAvatarIv = itemView.findViewById(R.id.friendAvatarIv);
             friendRatingTv = itemView.findViewById(R.id.friendRatingTv);
+            ivRemoveBadge = itemView.findViewById(R.id.ivRemoveBadge);
         }
     }
 }

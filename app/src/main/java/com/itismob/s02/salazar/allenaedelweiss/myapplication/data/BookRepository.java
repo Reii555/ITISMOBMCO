@@ -302,4 +302,16 @@ public class BookRepository {
                 .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookList.class)))
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
+
+    // 14. DELETE LIST
+    public void deleteBookList(String listId, ResultCallback<Void> callback) {
+        if (listId == null || listId.isEmpty()) {
+            callback.onError("Invalid list ID");
+            return;
+        }
+        firestore.collection("list").document(listId)
+                .delete()
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
 }

@@ -77,17 +77,40 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- TITLE & DESCRIPTION -->
-        <TextView
-            android:id="@+id/tvListDetailTitle"
+        <!-- TITLE, DESCRIPTION & OWNER ACTIONS -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="12dp"
-            android:text="List Title"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="16dp"
+            android:layout_marginTop="12dp">
+
+            <TextView
+                android:id="@+id/tvListDetailTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="List Title"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnDeleteList"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:backgroundTint="#7F3038"
+                android:text="Delete List"
+                android:textColor="#FFE4E6"
+                android:textSize="12sp"
+                android:paddingHorizontal="12dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tvListDetailDescription"
@@ -175,7 +198,9 @@
                 android:textSize="12sp"
                 android:paddingHorizontal="14dp"
                 android:minHeight="0dp"
-                android:minWidth="0dp" />
+                android:minWidth="0dp"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
         </LinearLayout>
 
@@ -185,7 +210,7 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
             android:layout_marginBottom="16dp"
-            android:text="No books in this list yet. Tap '+ Add Books' to search Open Library and add books!"
+            android:text="No books in this list yet."
             android:textColor="#9AAABD"
             android:textSize="13sp"
             android:visibility="gone" />
