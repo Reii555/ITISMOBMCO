@@ -164,7 +164,20 @@ public class BookRepository {
                 .orderBy("dateReviewed", Query.Direction.DESCENDING)
                 .limit(20)
                 .get()
-                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookReview.class)))
+                .addOnSuccessListener(snap -> {
+                    List<BookReview> reviews = new java.util.ArrayList<>();
+
+                    for (DocumentSnapshot document : snap.getDocuments()) {
+                        BookReview review = document.toObject(BookReview.class);
+
+                        if (review != null) {
+                            review.reviewId = document.getId();
+                            reviews.add(review);
+                        }
+                    }
+
+                    callback.onSuccess(reviews);
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -174,7 +187,20 @@ public class BookRepository {
                 .orderBy("dateReviewed", Query.Direction.DESCENDING)
                 .limit(20)
                 .get()
-                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookReview.class)))
+                .addOnSuccessListener(snap -> {
+                    List<BookReview> reviews = new java.util.ArrayList<>();
+
+                    for (DocumentSnapshot document : snap.getDocuments()) {
+                        BookReview review = document.toObject(BookReview.class);
+
+                        if (review != null) {
+                            review.reviewId = document.getId();
+                            reviews.add(review);
+                        }
+                    }
+
+                    callback.onSuccess(reviews);
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -207,12 +233,83 @@ public class BookRepository {
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
+
     // 7. COMMENTS ON REVIEWS
+
+    // POST COMMENT
     public void postComment(CommentReview comment, ResultCallback<CommentReview> callback) {
         DocumentReference ref = firestore.collection("commentReview").document();
         comment.commentId = ref.getId();
+
         ref.set(comment)
                 .addOnSuccessListener(unused -> callback.onSuccess(comment))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // GET COMMENTS FOR A REVIEW
+    public void getCommentsForReview(
+            String reviewId,
+            ResultCallback<List<CommentReview>> callback
+    ) {
+        firestore.collection("commentReview")
+                .whereEqualTo("reviewId", reviewId)
+                .orderBy("dateCommented", Query.Direction.ASCENDING)
+                .get()
+                .addOnSuccessListener(snapshot ->
+                        callback.onSuccess(snapshot.toObjects(CommentReview.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // DELETE COMMENT
+    public void deleteComment(
+            String commentId,
+            ResultCallback<Void> callback
+    ) {
+        firestore.collection("commentReview")
+                .document(commentId)
+                .delete()
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // LIKE / UNLIKE COMMENT
+    public void toggleCommentLike(
+            String userId,
+            String commentId,
+            boolean shouldLike,
+            ResultCallback<Void> callback
+    ) {
+        String likeDocId = userId + "_" + commentId;
+
+        DocumentReference likeRef = firestore.collection("likedComments")
+                .document(likeDocId);
+
+        DocumentReference commentRef = firestore.collection("commentReview")
+                .document(commentId);
+
+        firestore.runTransaction(transaction -> {
+                    DocumentSnapshot likeSnapshot = transaction.get(likeRef);
+                    DocumentSnapshot commentSnapshot = transaction.get(commentRef);
+
+                    if (!commentSnapshot.exists()) {
+                        throw new IllegalStateException("Comment does not exist.");
+                    }
+
+                    if (shouldLike && !likeSnapshot.exists()) {
+                        java.util.Map<String, Object> likeData = new java.util.HashMap<>();
+                        likeData.put("userId", userId);
+                        likeData.put("commentId", commentId);
+
+                        transaction.set(likeRef, likeData);
+                        transaction.update(commentRef, "noLikes", FieldValue.increment(1));
+
+                    } else if (!shouldLike && likeSnapshot.exists()) {
+                        transaction.delete(likeRef);
+                        transaction.update(commentRef, "noLikes", FieldValue.increment(-1));
+                    }
+
+                    return null;
+                }).addOnSuccessListener(result -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -310,7 +407,20 @@ public class BookRepository {
                 .orderBy("dateReviewed", Query.Direction.DESCENDING)
                 .limit(20)
                 .get()
-                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookReview.class)))
+                .addOnSuccessListener(snap -> {
+                    List<BookReview> reviews = new java.util.ArrayList<>();
+
+                    for (DocumentSnapshot document : snap.getDocuments()) {
+                        BookReview review = document.toObject(BookReview.class);
+
+                        if (review != null) {
+                            review.reviewId = document.getId();
+                            reviews.add(review);
+                        }
+                    }
+
+                    callback.onSuccess(reviews);
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 }

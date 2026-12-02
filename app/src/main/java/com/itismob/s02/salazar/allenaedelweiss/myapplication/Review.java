@@ -8,6 +8,7 @@ public class Review {
     private String friendName;
     private int friendPfp;
     private String coverUrl;
+    private String reviewId;
 
     public Review(String date, String bookTitle, float rating, String content, int likes, int bookImage) {
         this(date, bookTitle, rating, content, likes, bookImage, null, 0, null);
@@ -64,4 +65,7 @@ public class Review {
     public String getCoverUrl() {
         return coverUrl;
     }
+
+    public String getReviewId() { return reviewId; }
+    public void setReviewId(String reviewId) { this.reviewId = reviewId; }
 }

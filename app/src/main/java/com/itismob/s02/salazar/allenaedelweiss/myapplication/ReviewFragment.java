@@ -66,6 +66,7 @@ public class ReviewFragment extends Fragment {
         ReviewFragment fragment = new ReviewFragment();
         if (review != null) {
             Bundle args = new Bundle();
+            args.putString("review_id", review.getReviewId());
             args.putString("book_title", review.getBookTitle());
             args.putString("date", review.getDate());
             args.putFloat("rating", review.getRating());
@@ -98,6 +99,8 @@ public class ReviewFragment extends Fragment {
         ImageView bookCoverIv = view.findViewById(R.id.bookCoverIv);
 
         if (getArguments() != null) {
+            String reviewId = getArguments().getString("review_id");
+            android.util.Log.d("ReviewFragment", "Review ID: " + reviewId);
             String title = getArguments().getString("book_title");
             String date = getArguments().getString("date");
             float rating = getArguments().getFloat("rating", 0f);

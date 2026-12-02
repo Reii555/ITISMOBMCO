@@ -15,6 +15,7 @@ public class CommentReview {
     public CommentReview() {}
 
     public CommentReview(
+            String commentId,
             String reviewId,
             String userId,
             String username,
