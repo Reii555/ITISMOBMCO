@@ -324,6 +324,17 @@ public class BookRepository {
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
+    public void deleteBookList(String listId, ResultCallback<Void> callback) {
+        if (listId == null || listId.isEmpty()) {
+            callback.onError("Invalid list ID");
+            return;
+        }
+        firestore.collection("list").document(listId)
+                .delete()
+                .addOnSuccessListener(unused -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
     // 9. FOLLOWING
     public void followUser(String currentUserId, String targetUserId, ResultCallback<Void> callback) {
         firestore.collection("following").document(currentUserId)
@@ -337,6 +348,35 @@ public class BookRepository {
                             .addOnSuccessListener(callback::onSuccess)
                             .addOnFailureListener(err -> callback.onError(err.getLocalizedMessage()));
                 });
+    }
+
+    public void isFollowingUser(String currentUserId, String targetUserId, ResultCallback<Boolean> callback) {
+        if (currentUserId == null || targetUserId == null) {
+            callback.onSuccess(false);
+            return;
+        }
+        firestore.collection("following").document(currentUserId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    if (snapshot.exists()) {
+                        List<String> following = (List<String>) snapshot.get("following");
+                        callback.onSuccess(following != null && following.contains(targetUserId));
+                    } else {
+                        callback.onSuccess(false);
+                    }
+                })
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void unfollowUser(String currentUserId, String targetUserId, ResultCallback<Void> callback) {
+        if (currentUserId == null || targetUserId == null) {
+            callback.onSuccess(null);
+            return;
+        }
+        firestore.collection("following").document(currentUserId)
+                .update("following", FieldValue.arrayRemove(targetUserId))
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
     // 10. POPULAR BOOKS (queries books collection ordered by rating)
@@ -395,6 +435,18 @@ public class BookRepository {
     public void getLists(ResultCallback<List<BookList>> callback) {
         firestore.collection("list")
                 .limit(20)
+                .get()
+                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookList.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void getUserLists(String userId, ResultCallback<List<BookList>> callback) {
+        if (userId == null || userId.isEmpty()) {
+            callback.onSuccess(Collections.emptyList());
+            return;
+        }
+        firestore.collection("list")
+                .whereEqualTo("userId", userId)
                 .get()
                 .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookList.class)))
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));

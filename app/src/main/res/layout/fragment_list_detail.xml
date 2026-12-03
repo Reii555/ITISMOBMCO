@@ -27,6 +27,18 @@
                 app:tint="#80000000"
                 tools:src="@drawable/the_maze_runner" />
 
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="12dp"
+                android:layout_marginTop="12dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Back"
+                android:src="@android:drawable/ic_media_previous"
+                app:tint="#FFFFFF" />
+
             <!-- Author & Badges Row -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -187,6 +199,21 @@
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnEditList"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:backgroundTint="#37474F"
+                android:text="Edit"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:paddingHorizontal="12dp"
+                android:layout_marginEnd="8dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
             <Button
                 android:id="@+id/btnAddBooksToDetailList"

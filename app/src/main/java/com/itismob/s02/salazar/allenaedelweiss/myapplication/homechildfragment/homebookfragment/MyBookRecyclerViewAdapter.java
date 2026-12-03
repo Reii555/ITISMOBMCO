@@ -10,27 +10,31 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
-import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 
 import java.util.List;
 
 public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecyclerViewAdapter.ViewHolder> {
 
+    private final List<Book> books;
+    private final boolean isFromFriends;
+    private final OnBookClickListener listener;
+    private OnBookRemoveClickListener removeListener;
+    private OnBookLongClickListener longClickListener;
+    private boolean isEditMode = false;
+
     public interface OnBookClickListener {
         void onBookClick(Book book);
     }
 
-    public interface OnBookRemoveListener {
-        void onBookRemove(Book book);
+    public interface OnBookRemoveClickListener {
+        void onBookRemove(Book book, int position);
     }
 
-    private final List<Book> books;
-    private final boolean isFromFriends;
-    private final OnBookClickListener listener;
-
-    private boolean isEditMode = false;
-    private OnBookRemoveListener removeListener;
+    public interface OnBookLongClickListener {
+        void onBookLongClick(Book book, int position);
+    }
 
     public MyBookRecyclerViewAdapter(List<Book> books) {
         this(books, false, null);
@@ -50,10 +54,21 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
         this.listener = listener;
     }
 
-    public void setEditMode(boolean editMode, OnBookRemoveListener removeListener) {
+    public void setEditMode(boolean editMode) {
         this.isEditMode = editMode;
-        this.removeListener = removeListener;
         notifyDataSetChanged();
+    }
+
+    public boolean isEditMode() {
+        return isEditMode;
+    }
+
+    public void setOnBookRemoveClickListener(OnBookRemoveClickListener removeListener) {
+        this.removeListener = removeListener;
+    }
+
+    public void setOnBookLongClickListener(OnBookLongClickListener longClickListener) {
+        this.longClickListener = longClickListener;
     }
 
     @NonNull
@@ -88,19 +103,6 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
             }
         }
 
-        if (holder.ivRemoveBadge != null) {
-            if (isEditMode) {
-                holder.ivRemoveBadge.setVisibility(View.VISIBLE);
-                holder.ivRemoveBadge.setOnClickListener(v -> {
-                    if (removeListener != null) {
-                        removeListener.onBookRemove(book);
-                    }
-                });
-            } else {
-                holder.ivRemoveBadge.setVisibility(View.GONE);
-            }
-        }
-
         if (isFromFriends && holder.friendRatingTv != null) {
 
             int stars = Math.round(book.getRating());
@@ -114,11 +116,36 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
             holder.friendRatingTv.setText(sb.toString());
         }
 
+        if (holder.btnRemoveBook != null) {
+            holder.btnRemoveBook.setVisibility(isEditMode ? View.VISIBLE : View.GONE);
+            holder.btnRemoveBook.setOnClickListener(v -> {
+                int pos = holder.getBindingAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION && removeListener != null) {
+                    removeListener.onBookRemove(book, pos);
+                }
+            });
+        }
+
         // Book click listener
         holder.itemView.setOnClickListener(v -> {
-            if (listener != null && !isEditMode) {
+            int pos = holder.getBindingAdapterPosition();
+            if (isEditMode && removeListener != null) {
+                if (pos != RecyclerView.NO_POSITION) {
+                    removeListener.onBookRemove(book, pos);
+                }
+            } else if (listener != null) {
                 listener.onBookClick(book);
             }
+        });
+
+        // Book long click listener
+        holder.itemView.setOnLongClickListener(v -> {
+            int pos = holder.getBindingAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION && longClickListener != null) {
+                longClickListener.onBookLongClick(book, pos);
+                return true;
+            }
+            return false;
         });
     }
 
@@ -132,7 +159,7 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
         public final ImageView bookCoverIv;
         public final ImageView friendAvatarIv;
         public final TextView friendRatingTv;
-        public final ImageView ivRemoveBadge;
+        public final View btnRemoveBook;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -140,7 +167,7 @@ public class MyBookRecyclerViewAdapter extends RecyclerView.Adapter<MyBookRecycl
             bookCoverIv = itemView.findViewById(R.id.bookCoverIv);
             friendAvatarIv = itemView.findViewById(R.id.friendAvatarIv);
             friendRatingTv = itemView.findViewById(R.id.friendRatingTv);
-            ivRemoveBadge = itemView.findViewById(R.id.ivRemoveBadge);
+            btnRemoveBook = itemView.findViewById(R.id.btnRemoveBook);
         }
     }
 }
