@@ -335,6 +335,40 @@ public class BookRepository {
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
+    public void isListLikedByUser(String userId, String listId, ResultCallback<Boolean> callback) {
+        if (userId == null || listId == null || listId.isEmpty()) {
+            callback.onSuccess(false);
+            return;
+        }
+        String likeDocId = userId + "_" + listId;
+        firestore.collection("likedLists").document(likeDocId)
+                .get()
+                .addOnSuccessListener(snapshot -> callback.onSuccess(snapshot.exists()))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void toggleListLike(String userId, String listId, boolean shouldLike, ResultCallback<Void> callback) {
+        if (userId == null || listId == null || listId.isEmpty()) {
+            callback.onError("Invalid list or user ID");
+            return;
+        }
+        String likeDocId = userId + "_" + listId;
+        DocumentReference likeRef = firestore.collection("likedLists").document(likeDocId);
+        DocumentReference listRef = firestore.collection("list").document(listId);
+
+        WriteBatch batch = firestore.batch();
+        if (shouldLike) {
+            batch.set(likeRef, new LikedList(likeDocId, userId, listId));
+            batch.update(listRef, "noLikes", FieldValue.increment(1));
+        } else {
+            batch.delete(likeRef);
+            batch.update(listRef, "noLikes", FieldValue.increment(-1));
+        }
+        batch.commit()
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
     // 9. FOLLOWING
     public void followUser(String currentUserId, String targetUserId, ResultCallback<Void> callback) {
         firestore.collection("following").document(currentUserId)

@@ -146,18 +146,30 @@
             tools:text="Credit details" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/llLikesContainer"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
             android:layout_marginTop="14dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground">
+
+            <ImageView
+                android:id="@+id/ivLikeHeart"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginEnd="6dp"
+                android:src="@drawable/ic_heart"
+                app:tint="#99AABB" />
 
             <TextView
                 android:id="@+id/tvListDetailLikes"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="♥  1,420 likes"
+                android:text="1,420 likes"
                 android:textColor="#99AABB"
                 android:textSize="13sp"
                 android:textStyle="bold" />

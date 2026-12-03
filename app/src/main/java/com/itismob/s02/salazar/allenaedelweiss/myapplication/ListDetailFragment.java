@@ -7,6 +7,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -31,6 +32,7 @@ import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class ListDetailFragment extends Fragment {
 
@@ -40,8 +42,14 @@ public class ListDetailFragment extends Fragment {
     private TextView tvNoBooks;
     private ImageView ivBackdrop;
     private Button btnEditList;
+    private TextView tvLikes;
+    private ImageView ivLikeHeart;
+    private LinearLayout llLikesContainer;
+
     private BookRepository bookRepository;
     private boolean isEditMode = false;
+    private boolean isListLiked = false;
+    private int currentLikesCount = 0;
 
     public ListDetailFragment() {
         // Required empty public constructor
@@ -80,13 +88,15 @@ public class ListDetailFragment extends Fragment {
         }
 
         ivBackdrop = view.findViewById(R.id.ivBackdrop);
-        android.widget.ImageButton btnBack = view.findViewById(R.id.btnBack);
+        ImageButton btnBack = view.findViewById(R.id.btnBack);
         ShapeableImageView ivAuthorAvatar = view.findViewById(R.id.ivAuthorAvatar);
         TextView tvAuthorName = view.findViewById(R.id.tvAuthorName);
         TextView tvTitle = view.findViewById(R.id.tvListDetailTitle);
         TextView tvDescription = view.findViewById(R.id.tvListDetailDescription);
         TextView tvCredit = view.findViewById(R.id.tvListDetailCredit);
-        TextView tvLikes = view.findViewById(R.id.tvListDetailLikes);
+        tvLikes = view.findViewById(R.id.tvListDetailLikes);
+        ivLikeHeart = view.findViewById(R.id.ivLikeHeart);
+        llLikesContainer = view.findViewById(R.id.llLikesContainer);
         LinearLayout llTagsContainer = view.findViewById(R.id.llTagsContainer);
         Button btnAddBooks = view.findViewById(R.id.btnAddBooksToDetailList);
         Button btnDeleteList = view.findViewById(R.id.btnDeleteList);
@@ -136,7 +146,58 @@ public class ListDetailFragment extends Fragment {
         }
         if (tvDescription != null) tvDescription.setText(currentList.getDescription());
         if (tvCredit != null) tvCredit.setText(currentList.getCredit());
-        if (tvLikes != null) tvLikes.setText("♥  " + currentList.getLikes() + " likes");
+
+        // Setup Likes
+        currentLikesCount = currentList.getLikes();
+        updateLikesUi();
+
+        if (currentUser != null && currentList.getListId() != null) {
+            bookRepository.isListLikedByUser(currentUser.getUid(), currentList.getListId(), new BookRepository.ResultCallback<Boolean>() {
+                @Override
+                public void onSuccess(Boolean liked) {
+                    if (!isAdded()) return;
+                    isListLiked = Boolean.TRUE.equals(liked);
+                    updateLikesUi();
+                }
+
+                @Override
+                public void onError(String message) {}
+            });
+        }
+
+        if (llLikesContainer != null) {
+            llLikesContainer.setOnClickListener(v -> {
+                if (currentList.getListId() == null) return;
+                FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+                String uid = user != null ? user.getUid() : "anonymous";
+
+                isListLiked = !isListLiked;
+                if (isListLiked) {
+                    currentLikesCount++;
+                } else {
+                    currentLikesCount = Math.max(0, currentLikesCount - 1);
+                }
+                updateLikesUi();
+
+                bookRepository.toggleListLike(uid, currentList.getListId(), isListLiked, new BookRepository.ResultCallback<Void>() {
+                    @Override
+                    public void onSuccess(Void data) {}
+
+                    @Override
+                    public void onError(String message) {
+                        if (!isAdded()) return;
+                        // Revert on error
+                        isListLiked = !isListLiked;
+                        if (isListLiked) {
+                            currentLikesCount++;
+                        } else {
+                            currentLikesCount = Math.max(0, currentLikesCount - 1);
+                        }
+                        updateLikesUi();
+                    }
+                });
+            });
+        }
 
         if (ivAuthorAvatar != null) {
             if (currentList.getAvatarResId() != 0) {
@@ -192,6 +253,19 @@ public class ListDetailFragment extends Fragment {
 
         // Render 3-column posters grid
         renderPostersGrid();
+    }
+
+    private void updateLikesUi() {
+        if (tvLikes != null) {
+            tvLikes.setText(String.format(Locale.US, "%,d likes", currentLikesCount));
+        }
+        if (ivLikeHeart != null) {
+            if (isListLiked) {
+                ivLikeHeart.setImageTintList(ColorStateList.valueOf(0xFFFF4D6D));
+            } else {
+                ivLikeHeart.setImageTintList(ColorStateList.valueOf(0xFF99AABB));
+            }
+        }
     }
 
     private void toggleEditMode(boolean edit) {
@@ -398,7 +472,7 @@ public class ListDetailFragment extends Fragment {
                             currentList.getDescription(),
                             currentList.getCredit(),
                             currentList.getBooks(),
-                            currentList.getLikes(),
+                            currentLikesCount,
                             currentList.getTags()
                     );
                 }
