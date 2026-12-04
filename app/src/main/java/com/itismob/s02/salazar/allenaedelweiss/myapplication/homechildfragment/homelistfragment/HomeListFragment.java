@@ -13,7 +13,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.itismob.s02.salazar.allenaedelweiss.myapplication.ListDataGenerator;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.UserList;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookList;
@@ -139,22 +138,17 @@ public class HomeListFragment extends Fragment {
                     popularAdapter.updateData(popularLists);
                     friendsAdapter.updateData(convertedLists);
                 } else {
-                    useFallbackData();
+                    popularAdapter.updateData(new ArrayList<>());
+                    friendsAdapter.updateData(new ArrayList<>());
                 }
             }
 
             @Override
             public void onError(String message) {
                 if (!isAdded()) return;
-                useFallbackData();
+                popularAdapter.updateData(new ArrayList<>());
+                friendsAdapter.updateData(new ArrayList<>());
             }
         });
-    }
-
-    private void useFallbackData() {
-        List<UserList> popularLists = ListDataGenerator.getPopularLists();
-        List<UserList> friendsLists = ListDataGenerator.getFriendsLists();
-        if (popularAdapter != null) popularAdapter.updateData(popularLists);
-        if (friendsAdapter != null) friendsAdapter.updateData(friendsLists);
     }
 }

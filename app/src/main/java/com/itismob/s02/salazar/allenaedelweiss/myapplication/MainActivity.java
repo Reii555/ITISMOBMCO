@@ -145,9 +145,6 @@ public class MainActivity extends AppCompatActivity {
                         mAuth.useEmulator(host, 9099);
                         com.google.firebase.firestore.FirebaseFirestore.getInstance().useEmulator(host, 8080);
                         Toast.makeText(MainActivity.this, "Connected to Local Emulator", Toast.LENGTH_SHORT).show();
-                        
-                        // Seed mock testing data into Firebase Emulator
-                        com.itismob.s02.salazar.allenaedelweiss.myapplication.data.EmulatorDataSeeder.seedIfEmulatorActive(MainActivity.this, null);
                     } catch (IllegalStateException e) {
                         // useEmulator was already called previously
                     }
