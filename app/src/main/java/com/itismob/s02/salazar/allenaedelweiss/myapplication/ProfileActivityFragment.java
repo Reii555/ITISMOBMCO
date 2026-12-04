@@ -130,7 +130,8 @@ public class ProfileActivityFragment extends Fragment {
                                     R.drawable.the_maze_runner,
                                     br.username != null ? br.username : "me",
                                     R.drawable.profile,
-                                    br.coverImage
+                                    br.coverImage,
+                                    br.bookAuthor
                             );
                             r.setReviewId(br.reviewId);
                             reviews.add(r);

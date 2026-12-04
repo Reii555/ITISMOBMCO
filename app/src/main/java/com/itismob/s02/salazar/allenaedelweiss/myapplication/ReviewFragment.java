@@ -3,6 +3,7 @@ package com.itismob.s02.salazar.allenaedelweiss.myapplication;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,8 +21,10 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.CommentReview;
@@ -40,6 +43,7 @@ public class ReviewFragment extends Fragment {
     private TextView noCommentsTv;
     private EditText commentInputEt;
     private ImageButton postCommentBtn;
+    private TextView mutualLikeTv;
     private BookRepository bookRepository;
 
     private boolean isFollowing = false;
@@ -78,6 +82,8 @@ public class ReviewFragment extends Fragment {
             args.putInt("likes", review.getLikes());
             args.putInt("book_cover_res", review.getBookImage());
             args.putString("friend_name", review.getFriendName());
+            args.putString("book_author", review.getBookAuthor());
+            args.putString("cover_url", review.getCoverUrl());
             fragment.setArguments(args);
         }
         return fragment;
@@ -96,9 +102,14 @@ public class ReviewFragment extends Fragment {
         noCommentsTv = view.findViewById(R.id.noCommentsTv);
         commentInputEt = view.findViewById(R.id.commentInputEt);
         postCommentBtn = view.findViewById(R.id.postCommentBtn);
+        mutualLikeTv = view.findViewById(R.id.mutualLikeTv);
+        if (mutualLikeTv != null) {
+            mutualLikeTv.setVisibility(View.GONE);
+        }
 
         TextView reviewByUsernameTv = view.findViewById(R.id.reviewByUsernameTv);
         TextView bookTitleTv = view.findViewById(R.id.bookTitleTv);
+        TextView bookAuthorTv = view.findViewById(R.id.bookAuthorTv);
         TextView reviewDateTv = view.findViewById(R.id.reviewDateTv);
         TextView reviewCommentTv = view.findViewById(R.id.reviewCommentTv);
         RatingBar bookRatingBar = view.findViewById(R.id.bookRatingBar);
@@ -106,9 +117,13 @@ public class ReviewFragment extends Fragment {
 
         if (getArguments() != null) {
             String reviewId = getArguments().getString("review_id");
-            android.util.Log.d("ReviewFragment", "Review ID: " + reviewId);
+            Log.d("ReviewFragment", "Review ID: " + reviewId);
             String title = getArguments().getString("book_title");
             if (title == null) title = getArguments().getString("bookTitle");
+
+            String author = getArguments().getString("book_author");
+            if (author == null) author = getArguments().getString("bookAuthor");
+            if (author == null) author = getArguments().getString("author");
 
             String date = getArguments().getString("date");
             float rating = getArguments().getFloat("rating", 0f);
@@ -133,17 +148,35 @@ public class ReviewFragment extends Fragment {
                 });
             }
             if (title != null && bookTitleTv != null) bookTitleTv.setText(title);
+
+            if (author != null && !author.isEmpty() && bookAuthorTv != null) {
+                bookAuthorTv.setText(author);
+            } else if (reviewId != null && !reviewId.isEmpty() && bookAuthorTv != null) {
+                FirebaseFirestore.getInstance()
+                        .collection("reviews")
+                        .document(reviewId)
+                        .get()
+                        .addOnSuccessListener(snapshot -> {
+                            if (snapshot.exists()) {
+                                String fetchedAuthor = snapshot.getString("bookAuthor");
+                                if (fetchedAuthor != null && !fetchedAuthor.isEmpty() && isAdded()) {
+                                    bookAuthorTv.setText(fetchedAuthor);
+                                }
+                            }
+                        });
+            }
             if (date != null && reviewDateTv != null) reviewDateTv.setText("Read on " + date);
             if (content != null && reviewCommentTv != null) reviewCommentTv.setText(content);
             if (likes > 0) {
                 likeCount = likes;
-                if (likeCountTv != null) likeCountTv.setText(String.format(Locale.getDefault(), "%,d likes", likes));
+                if (likeCountTv != null)
+                    likeCountTv.setText(String.format(Locale.getDefault(), "%,d likes", likes));
             }
             if (bookRatingBar != null) {
                 bookRatingBar.setRating(rating > 0 ? rating : 0f);
             }
             if (coverUrl != null && !coverUrl.isEmpty() && bookCoverIv != null) {
-                com.bumptech.glide.Glide.with(this)
+                Glide.with(this)
                         .load(coverUrl)
                         .placeholder(R.drawable.the_maze_runner)
                         .into(bookCoverIv);
@@ -177,7 +210,8 @@ public class ReviewFragment extends Fragment {
             }
 
             @Override
-            public void onError(String message) {}
+            public void onError(String message) {
+            }
         });
 
         // Post a comment
@@ -277,10 +311,12 @@ public class ReviewFragment extends Fragment {
 
                     bookRepository.followUser(currentUserId, targetUserId, new BookRepository.ResultCallback<Void>() {
                         @Override
-                        public void onSuccess(Void data) {}
+                        public void onSuccess(Void data) {
+                        }
 
                         @Override
-                        public void onError(String message) {}
+                        public void onError(String message) {
+                        }
                     });
                 } else {
                     followBtn.setText("Follow");
@@ -289,22 +325,27 @@ public class ReviewFragment extends Fragment {
 
                     bookRepository.unfollowUser(currentUserId, targetUserId, new BookRepository.ResultCallback<Void>() {
                         @Override
-                        public void onSuccess(Void data) {}
+                        public void onSuccess(Void data) {
+                        }
 
                         @Override
-                        public void onError(String message) {}
+                        public void onError(String message) {
+                        }
                     });
                 }
             });
         }
 
         // Like / Unlike review toggle
-        if (likeBtnIv != null) {
-            String title = getArguments() != null ? getArguments().getString("book_title", "review") : "review";
-            String reviewId = (getArguments() != null && getArguments().getString("review_id") != null)
-                    ? getArguments().getString("review_id")
-                    : ("rev_" + Math.abs((title).hashCode()));
+        String title = getArguments() != null ? getArguments().getString("book_title", "review") : "review";
+        String reviewId = (getArguments() != null && getArguments().getString("review_id") != null)
+                ? getArguments().getString("review_id")
+                : ("rev_" + Math.abs((title).hashCode()));
 
+        // Check if any mutual friend liked this review
+        loadMutualFriendLike(currentUserId, reviewId);
+
+        if (likeBtnIv != null) {
             likeBtnIv.setOnClickListener(v -> {
                 isLiked = !isLiked;
 
@@ -314,15 +355,25 @@ public class ReviewFragment extends Fragment {
                     likeCount++;
                     Toast.makeText(getContext(), "Liked review!", Toast.LENGTH_SHORT).show();
                     bookRepository.toggleReviewLike(currentUserId, reviewId, true, new BookRepository.ResultCallback<Void>() {
-                        @Override public void onSuccess(Void data) {}
-                        @Override public void onError(String message) {}
+                        @Override
+                        public void onSuccess(Void data) {
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                        }
                     });
                 } else {
                     likeBtnIv.setImageResource(R.drawable.ic_heart_not);   // grey outline heart
                     likeCount--;
                     bookRepository.toggleReviewLike(currentUserId, reviewId, false, new BookRepository.ResultCallback<Void>() {
-                        @Override public void onSuccess(Void data) {}
-                        @Override public void onError(String message) {}
+                        @Override
+                        public void onSuccess(Void data) {
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                        }
                     });
                 }
 
@@ -331,27 +382,40 @@ public class ReviewFragment extends Fragment {
                 }
             });
         }
-
-        // Setup Comments RecyclerView with sample comments
-        List<CommentItem> commentList = new ArrayList<>();
-        commentList.add(new CommentItem("@deartheodosia", 4.5f, "they gay fr", "142 likes", R.drawable.otherpfp));
-        commentList.add(new CommentItem("@deartheodosia", 5.0f, "THIS CHAPTER WAS CRAZY! Best scene by far.", "89 likes", R.drawable.otherpfp));
-
-        if (commentsRv != null) {
-            commentsRv.setLayoutManager(new LinearLayoutManager(getContext()));
-            commentsRv.setNestedScrollingEnabled(false);
-            commentsRv.setAdapter(new CommentAdapter(commentList));
-        }
     }
 
-    static class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.VH> {
+    private void loadMutualFriendLike(String currentUserId, String reviewId) {
+        if (mutualLikeTv == null || reviewId == null || reviewId.isEmpty()) return;
+
+        bookRepository.getMutualFriendWhoLikedReview(currentUserId, reviewId, new BookRepository.ResultCallback<String>() {
+            @Override
+            public void onSuccess(String friendName) {
+                if (!isAdded() || mutualLikeTv == null) return;
+
+                if (friendName != null && !friendName.isEmpty()) {
+                    mutualLikeTv.setText(String.format("@%s also liked this review", friendName));
+                    mutualLikeTv.setVisibility(View.VISIBLE);
+                } else {
+                    mutualLikeTv.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded() || mutualLikeTv == null) return;
+                mutualLikeTv.setVisibility(View.GONE);
+            }
+        });
+    }
+
+    public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.VH> {
         private final List<CommentItem> items;
 
         CommentAdapter(List<CommentItem> items) {
             this.items = items;
         }
 
-        static class VH extends RecyclerView.ViewHolder {
+        public class VH extends RecyclerView.ViewHolder {
             TextView username, comment, likeCount;
             RatingBar rating;
             ImageView avatar;
@@ -385,7 +449,7 @@ public class ReviewFragment extends Fragment {
             if (h.avatar != null && item.avatarRes != 0) h.avatar.setImageResource(item.avatarRes);
 
             if (h.likeBtn != null) {
-                // Restore visual state from the item so recycled views don't show stale icons
+                // Restore visual state from the item so recycled views dzont show stale icons
                 boolean liked = Boolean.TRUE.equals(h.likeBtn.getTag());
                 h.likeBtn.setImageResource(liked ? R.drawable.ic_heart : R.drawable.ic_heart_not);
 
@@ -393,10 +457,8 @@ public class ReviewFragment extends Fragment {
                     boolean nowLiked = !Boolean.TRUE.equals(v.getTag());
                     v.setTag(nowLiked);
 
-                    // Swap the drawable (this is what actually makes it pink)
+                    // Swap the drawable
                     h.likeBtn.setImageResource(nowLiked ? R.drawable.ic_heart : R.drawable.ic_heart_not);
-
-                    // ...rest of your like/unlike repo call unchanged...
                 });
             }
         }

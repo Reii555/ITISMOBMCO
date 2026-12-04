@@ -145,7 +145,8 @@ public class BookInformationFragment extends Fragment {
                                     R.drawable.the_maze_runner,
                                     br.username != null ? br.username : "User",
                                     R.drawable.otherpfp,
-                                    br.coverImage
+                                    br.coverImage,
+                                    br.bookAuthor != null ? br.bookAuthor : author
                             );
                             r.setReviewId(br.reviewId);
                             convertedList.add(r);

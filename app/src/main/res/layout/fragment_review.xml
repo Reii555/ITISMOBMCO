@@ -34,7 +34,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="21dp"
-                android:text="Review by @deartheodosia"
+                tools:text="Review by @deartheodosia"
                 android:textColor="@color/white"
                 android:textSize="12sp" />
 
@@ -189,7 +189,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="20dp"
-            android:text="\@deartheodosia also liked this review"
+            android:visibility="gone"
+            tools:text="\@deartheodosia also liked this review"
             android:textColor="@color/white"
             android:textSize="10sp" />
 

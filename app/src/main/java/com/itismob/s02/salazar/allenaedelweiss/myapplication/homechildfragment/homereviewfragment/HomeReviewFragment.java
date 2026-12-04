@@ -125,7 +125,7 @@ public class HomeReviewFragment extends Fragment {
                             ? sdf.format(br.dateReviewed.toDate())
                             : "Recently";
 
-                    convertedList.add(new Review(
+                    Review r = new Review(
                             dateStr,
                             br.bookTitle != null ? br.bookTitle : "Untitled",
                             br.stars,
@@ -134,8 +134,11 @@ public class HomeReviewFragment extends Fragment {
                             R.drawable.the_maze_runner,
                             br.username != null ? br.username : "User",
                             R.drawable.otherpfp,
-                            br.coverImage
-                    ));
+                            br.coverImage,
+                            br.bookAuthor
+                    );
+                    r.setReviewId(br.reviewId);
+                    convertedList.add(r);
                 }
 
                 if (convertedList.isEmpty()) {

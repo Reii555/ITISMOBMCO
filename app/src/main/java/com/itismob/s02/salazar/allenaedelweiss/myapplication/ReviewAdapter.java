@@ -52,9 +52,9 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ReviewView
             float r = review.getRating();
             if (r > 0) {
                 holder.reviewRatingTV.setText(String.format(Locale.US, "%.1f", r));
-            } else {
+            } /*else {
                 holder.reviewRatingTV.setText("5.0");
-            }
+            }*/
         }
 
         if (holder.reviewContentTV != null) holder.reviewContentTV.setText(review.getContent());

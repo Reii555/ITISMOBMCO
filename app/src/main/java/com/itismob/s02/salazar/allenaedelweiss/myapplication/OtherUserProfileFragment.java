@@ -138,7 +138,7 @@ public class OtherUserProfileFragment extends Fragment {
             public void onSuccess(List<BookReview> data) {
                 recentReviews.clear();
                 for (BookReview dbReview : data) {
-                    recentReviews.add(new Review(
+                    Review rev = new Review(
                             dbReview.dateReviewed != null ? dbReview.dateReviewed.toDate().toString() : "Unknown Date",
                             dbReview.bookTitle,
                             (float) dbReview.stars,
@@ -147,8 +147,11 @@ public class OtherUserProfileFragment extends Fragment {
                             0,
                             dbReview.username,
                             0,
-                            dbReview.coverImage // Pass the URL
-                    ));
+                            dbReview.coverImage, // Pass the URL
+                            dbReview.bookAuthor
+                    );
+                    rev.setReviewId(dbReview.reviewId);
+                    recentReviews.add(rev);
                 }
                 reviewsAdapter.notifyDataSetChanged();
             }

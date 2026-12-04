@@ -7,10 +7,15 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.WriteBatch;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -165,7 +170,7 @@ public class BookRepository {
                 .limit(20)
                 .get()
                 .addOnSuccessListener(snap -> {
-                    List<BookReview> reviews = new java.util.ArrayList<>();
+                    List<BookReview> reviews = new ArrayList<>();
 
                     for (DocumentSnapshot document : snap.getDocuments()) {
                         BookReview review = document.toObject(BookReview.class);
@@ -186,7 +191,7 @@ public class BookRepository {
                 .whereEqualTo("bookId", bookId)
                 .get()
                 .addOnSuccessListener(snap -> {
-                    List<BookReview> reviews = new java.util.ArrayList<>();
+                    List<BookReview> reviews = new ArrayList<>();
 
                     for (DocumentSnapshot document : snap.getDocuments()) {
                         BookReview review = document.toObject(BookReview.class);
@@ -234,6 +239,45 @@ public class BookRepository {
         }
         batch.commit()
                 .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void getMutualFriendWhoLikedReview(String currentUserId, String reviewId, ResultCallback<String> callback) {
+        if (currentUserId == null || reviewId == null || currentUserId.isEmpty() || reviewId.isEmpty()) {
+            callback.onSuccess(null);
+            return;
+        }
+
+        firestore.collection("following").document(currentUserId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    if (!snapshot.exists()) {
+                        callback.onSuccess(null);
+                        return;
+                    }
+
+                    List<String> followingList = (List<String>) snapshot.get("following");
+                    if (followingList == null || followingList.isEmpty()) {
+                        callback.onSuccess(null);
+                        return;
+                    }
+
+                    firestore.collection("likedReviews")
+                            .whereEqualTo("reviewId", reviewId)
+                            .get()
+                            .addOnSuccessListener(likeSnapshot -> {
+                                String mutualFriend = null;
+                                for (DocumentSnapshot doc : likeSnapshot.getDocuments()) {
+                                    String likingUserId = doc.getString("userId");
+                                    if (likingUserId != null && followingList.contains(likingUserId)) {
+                                        mutualFriend = likingUserId;
+                                        break;
+                                    }
+                                }
+                                callback.onSuccess(mutualFriend);
+                            })
+                            .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -305,7 +349,7 @@ public class BookRepository {
                     }
 
                     if (shouldLike && !likeSnapshot.exists()) {
-                        java.util.Map<String, Object> likeData = new java.util.HashMap<>();
+                        Map<String, Object> likeData = new HashMap<>();
                         likeData.put("userId", userId);
                         likeData.put("commentId", commentId);
 
@@ -451,14 +495,14 @@ public class BookRepository {
                             @NonNull Response<SearchResponse> response
                     ) {
                         if (response.isSuccessful() && response.body() != null) {
-                            List<Book> books = new java.util.ArrayList<>();
+                            List<Book> books = new ArrayList<>();
                             for (SearchResponse.BookSearchDoc doc : response.body().getDocs()) {
                                 String title = doc.title != null ? doc.title : "Untitled";
                                 String author = doc.getPrimaryAuthor();
                                 int year = doc.firstPublishYear != null ? doc.firstPublishYear : 2020;
                                 String coverUrl = doc.buildCoverUrl("M");
                                 books.add(new Book(
-                                        null, title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, com.itismob.s02.salazar.allenaedelweiss.myapplication.R.drawable.the_maze_runner, coverUrl
+                                        null, title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, R.drawable.the_maze_runner, coverUrl
                                 ));
                             }
                             callback.onSuccess(books);
@@ -501,7 +545,7 @@ public class BookRepository {
                 .whereEqualTo("userId", userId)
                 .get()
                 .addOnSuccessListener(snap -> {
-                    List<BookReview> reviews = new java.util.ArrayList<>();
+                    List<BookReview> reviews = new ArrayList<>();
 
                     for (DocumentSnapshot document : snap.getDocuments()) {
                         BookReview review = document.toObject(BookReview.class);
