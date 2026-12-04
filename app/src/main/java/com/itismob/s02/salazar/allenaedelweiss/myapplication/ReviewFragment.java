@@ -108,12 +108,18 @@ public class ReviewFragment extends Fragment {
             String reviewId = getArguments().getString("review_id");
             android.util.Log.d("ReviewFragment", "Review ID: " + reviewId);
             String title = getArguments().getString("book_title");
+            if (title == null) title = getArguments().getString("bookTitle");
+
             String date = getArguments().getString("date");
             float rating = getArguments().getFloat("rating", 0f);
             String content = getArguments().getString("content");
             int likes = getArguments().getInt("likes", 142);
             int coverRes = getArguments().getInt("book_cover_res", 0);
+            String coverUrl = getArguments().getString("cover_url");
+            if (coverUrl == null) coverUrl = getArguments().getString("coverUrl");
+
             String friendName = getArguments().getString("friend_name");
+            if (friendName == null) friendName = getArguments().getString("username");
 
             if (friendName != null && reviewByUsernameTv != null) {
                 reviewByUsernameTv.setText("Review by @" + friendName);
@@ -131,10 +137,19 @@ public class ReviewFragment extends Fragment {
             if (content != null && reviewCommentTv != null) reviewCommentTv.setText(content);
             if (likes > 0) {
                 likeCount = likes;
-                if (likeCountTv != null) likeCountTv.setText(String.format("%,d likes", likes));
+                if (likeCountTv != null) likeCountTv.setText(String.format(Locale.getDefault(), "%,d likes", likes));
             }
-            if (bookRatingBar != null && rating > 0) bookRatingBar.setRating(rating);
-            if (coverRes != 0 && bookCoverIv != null) bookCoverIv.setImageResource(coverRes);
+            if (bookRatingBar != null) {
+                bookRatingBar.setRating(rating > 0 ? rating : 0f);
+            }
+            if (coverUrl != null && !coverUrl.isEmpty() && bookCoverIv != null) {
+                com.bumptech.glide.Glide.with(this)
+                        .load(coverUrl)
+                        .placeholder(R.drawable.the_maze_runner)
+                        .into(bookCoverIv);
+            } else if (coverRes != 0 && bookCoverIv != null) {
+                bookCoverIv.setImageResource(coverRes);
+            }
         }
 
         bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));

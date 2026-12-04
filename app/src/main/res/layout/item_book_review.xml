@@ -33,43 +33,15 @@
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
 
-                    <LinearLayout
+                    <TextView
+                        android:id="@+id/reviewRatingTV"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center" >
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/star_rating"
-                            android:layout_marginRight="4dp"/>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/star_rating"
-                            android:layout_marginRight="4dp"/>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/star_rating"
-                            android:layout_marginRight="4dp"/>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/star_rating"
-                            android:layout_marginRight="4dp"/>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/ic_heart"
-                            android:layout_marginRight="4dp"/>
-
-                    </LinearLayout>
+                        android:fontFamily="@font/inter_variablefont_opsz_wght"
+                        android:text="★ ★ ★ ★"
+                        android:textColor="#FFB020"
+                        android:textSize="15sp"
+                        android:letterSpacing="0.05" />
 
                     <TextView
                         android:id="@+id/friendNameTv"
