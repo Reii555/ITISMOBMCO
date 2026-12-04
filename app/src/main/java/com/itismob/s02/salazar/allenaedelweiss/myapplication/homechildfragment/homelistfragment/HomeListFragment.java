@@ -110,7 +110,13 @@ public class HomeListFragment extends Fragment {
 
                         String displayAuthor = bl.userId != null ? bl.userId : "community";
                         if (currentUser != null && currentUser.getUid().equals(bl.userId)) {
-                            displayAuthor = currentUser.getDisplayName() != null ? currentUser.getDisplayName() : "me";
+                            if (currentUser.getDisplayName() != null && !currentUser.getDisplayName().isEmpty()) {
+                                displayAuthor = currentUser.getDisplayName();
+                            } else if (currentUser.getEmail() != null && !currentUser.getEmail().isEmpty()) {
+                                displayAuthor = currentUser.getEmail().split("@")[0];
+                            } else {
+                                displayAuthor = "me";
+                            }
                         }
 
                         convertedLists.add(new UserList(

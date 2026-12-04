@@ -99,11 +99,20 @@ public class ProfileListsFragment extends Fragment {
                                 ));
                             }
                         }
+                        String authorName = "me";
+                        if (user != null) {
+                            if (user.getDisplayName() != null && !user.getDisplayName().isEmpty()) {
+                                authorName = user.getDisplayName();
+                            } else if (user.getEmail() != null && !user.getEmail().isEmpty()) {
+                                authorName = user.getEmail().split("@")[0];
+                            }
+                        }
+
                         userLists.add(new UserList(
                                 bl.listId,
                                 bl.userId != null ? bl.userId : (user != null ? user.getUid() : null),
                                 bl.title != null ? bl.title : "Untitled List",
-                                user != null && user.getDisplayName() != null ? user.getDisplayName() : "me",
+                                authorName,
                                 R.drawable.profile,
                                 bl.description != null ? bl.description : "",
                                 "(created on WormBoxd)",
