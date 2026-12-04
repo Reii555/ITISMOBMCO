@@ -1,8 +1,12 @@
 package com.itismob.s02.salazar.allenaedelweiss.myapplication;
 
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,36 +23,55 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookReview;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
-import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.ReadProgress;
 
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class OtherUserProfileFragment extends Fragment {
 
     private RecentActivityAdapter activityAdapter;
     private RecentReviewsAdapter reviewsAdapter;
-    private BookRepository bookRepository;
 
-    private List<Book> recentBooks = new ArrayList<>();
+    private List<ReadProgress> recentBooks = new ArrayList<>();
     private List<Review> recentReviews = new ArrayList<>();
+
+    private BookRepository bookRepository;
+    private String targetUserId;
+
+    // executor for image loading
+    private final ExecutorService executorService = Executors.newFixedThreadPool(4);
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public OtherUserProfileFragment() {
         super(R.layout.fragment_otheruser_profile);
+    }
+
+    public static OtherUserProfileFragment newInstance(String userId) {
+        OtherUserProfileFragment fragment = new OtherUserProfileFragment();
+        Bundle args = new Bundle();
+        args.putString("target_user_id", userId);
+        fragment.setArguments(args);
+        return fragment;
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        if (getArguments() != null) {
+            targetUserId = getArguments().getString("target_user_id");
+        }
+
         bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
-        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
-        String currentUserId = currentUser != null ? currentUser.getUid() : "anonymous_user";
-        String targetUserId = "deartheodosia";
 
         // back button
         ImageButton btnBack = view.findViewById(R.id.btnBack);
@@ -62,155 +85,156 @@ public class OtherUserProfileFragment extends Fragment {
 
         // follow toggle
         Button btnFollow = view.findViewById(R.id.btnFollow);
-        if (btnFollow != null) {
-            bookRepository.isFollowingUser(currentUserId, targetUserId, new BookRepository.ResultCallback<Boolean>() {
-                @Override
-                public void onSuccess(Boolean isFollowing) {
-                    if (isFollowing != null && isFollowing) {
-                        btnFollow.setText("Following");
-                        btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#5B7C99")));
-                    } else {
-                        btnFollow.setText("Follow");
-                        btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#243B53")));
-                    }
-                }
+        btnFollow.setOnClickListener(v -> {
+            if (btnFollow.getText().toString().equalsIgnoreCase("Follow")) {
+                btnFollow.setText("Following");
+                btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#5B7C99")));
+                Toast.makeText(getContext(), "You are now following this user", Toast.LENGTH_SHORT).show();
+            } else {
+                btnFollow.setText("Follow");
+                btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#243B53")));
+                Toast.makeText(getContext(), "Unfollowed", Toast.LENGTH_SHORT).show();
+            }
+        });
 
-                @Override
-                public void onError(String message) {}
-            });
-
-            btnFollow.setOnClickListener(v -> {
-                boolean isFollowingCurrently = btnFollow.getText().toString().equalsIgnoreCase("Following");
-                if (!isFollowingCurrently) {
-                    btnFollow.setText("Following");
-                    btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#5B7C99")));
-                    Toast.makeText(getContext(), "You are now following this user", Toast.LENGTH_SHORT).show();
-
-                    bookRepository.followUser(currentUserId, targetUserId, new BookRepository.ResultCallback<Void>() {
-                        @Override
-                        public void onSuccess(Void data) {}
-
-                        @Override
-                        public void onError(String message) {}
-                    });
-                } else {
-                    btnFollow.setText("Follow");
-                    btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#243B53")));
-                    Toast.makeText(getContext(), "Unfollowed", Toast.LENGTH_SHORT).show();
-
-                    bookRepository.unfollowUser(currentUserId, targetUserId, new BookRepository.ResultCallback<Void>() {
-                        @Override
-                        public void onSuccess(Void data) {}
-
-                        @Override
-                        public void onError(String message) {}
-                    });
-                }
-            });
-        }
-
-        // setup recyclerviews
         RecyclerView recentActivityRv = view.findViewById(R.id.recentActivityRecyclerView);
         recentActivityRv.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
 
-        // fetch data from generator
-        recentBooks = BookDataGenerator.getRecentActivityBooks();
-
-        // pass click listener to adapter
-        activityAdapter = new RecentActivityAdapter(recentBooks, book -> {
-            if (getActivity() instanceof HomeActivity) {
-                Bundle bundle = new Bundle();
-                bundle.putString("title", book.getTitle());
-                bundle.putString("author", book.getAuthor());
-                bundle.putString("description", book.getDescription());
-                bundle.putString("genre", book.getGenre());
-                bundle.putInt("releaseYear", book.getReleaseYear());
-                bundle.putInt("popularity", book.getPopularity());
-                bundle.putFloat("rating", book.getRating());
-                bundle.putInt("imageResId", book.getImageResId());
-
-                BookInformationFragment fragment = new BookInformationFragment();
-                fragment.setArguments(bundle);
-
-                ((HomeActivity) getActivity()).navigateFragment(fragment, true);
-            }
-        });
+        activityAdapter = new RecentActivityAdapter(this, recentBooks, this::openBookInformation);
         recentActivityRv.setAdapter(activityAdapter);
 
-        // recent reviews
         RecyclerView commentsRv = view.findViewById(R.id.commentsRv);
-        if (commentsRv != null) {
-            commentsRv.setLayoutManager(new LinearLayoutManager(getContext()));
-            commentsRv.setNestedScrollingEnabled(false);
+        commentsRv.setLayoutManager(new LinearLayoutManager(getContext()));
+        commentsRv.setNestedScrollingEnabled(false);
 
-            List<com.itismob.s02.salazar.allenaedelweiss.myapplication.Review> friendsReviews = ReviewDataGenerator.getFriendsReviews();
-            recentReviews.clear();
-            for (com.itismob.s02.salazar.allenaedelweiss.myapplication.Review r : friendsReviews) {
-                recentReviews.add(new Review(
-                        "@" + (r.getFriendName() != null ? r.getFriendName() : "deartheodosia"),
-                        r.getRating(),
-                        r.getContent(),
-                        String.format("%,d likes", r.getLikes())
-                ));
+        reviewsAdapter = new RecentReviewsAdapter(this, recentReviews, this::openReviewDetail);
+        commentsRv.setAdapter(reviewsAdapter);
+
+        // fetch Data from firestore
+        if (targetUserId != null) {
+            fetchUserData();
+        }
+    }
+
+    private void fetchUserData() {
+        // 1. Fetch Recent Activity (Read Progress)
+        bookRepository.getUserReadProgress(targetUserId, new BookRepository.ResultCallback<List<ReadProgress>>() {
+            @Override
+            public void onSuccess(List<ReadProgress> data) {
+                recentBooks.clear();
+                recentBooks.addAll(data);
+                activityAdapter.notifyDataSetChanged();
             }
 
-            // pass click listener to adapter
-            reviewsAdapter = new RecentReviewsAdapter(recentReviews, review -> {
-                if (getActivity() instanceof HomeActivity) {
-                    int index = recentReviews.indexOf(review);
-                    com.itismob.s02.salazar.allenaedelweiss.myapplication.Review targetReview =
-                            (index >= 0 && index < friendsReviews.size()) ? friendsReviews.get(index) : null;
-                    if (targetReview != null) {
-                        ((HomeActivity) getActivity()).navigateFragment(ReviewFragment.newInstance(targetReview), true);
-                    } else {
-                        ((HomeActivity) getActivity()).navigateFragment(new ReviewFragment(), true);
-                    }
+            @Override
+            public void onError(String message) {
+                if (getContext() != null) Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        // 2. Fetch User's Reviews from Firestore via Repository
+        bookRepository.getUserReviews(targetUserId, new BookRepository.ResultCallback<List<BookReview>>() {
+            @Override
+            public void onSuccess(List<BookReview> data) {
+                recentReviews.clear();
+                for (BookReview dbReview : data) {
+                    recentReviews.add(new Review(
+                            dbReview.dateReviewed != null ? dbReview.dateReviewed.toDate().toString() : "Unknown Date",
+                            dbReview.bookTitle,
+                            (float) dbReview.stars,
+                            dbReview.reviewTxt,
+                            dbReview.noLikes,
+                            0,
+                            dbReview.username,
+                            0,
+                            dbReview.coverImage // Pass the URL
+                    ));
                 }
-            });
-            commentsRv.setAdapter(reviewsAdapter);
+                reviewsAdapter.notifyDataSetChanged();
+            }
+
+            @Override
+            public void onError(String message) {
+                if (getContext() != null) Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void openBookInformation(ReadProgress progress) {
+        if (getActivity() instanceof HomeActivity) {
+            Bundle bundle = new Bundle();
+            bundle.putString("bookId", progress.bookId);
+            bundle.putString("title", progress.bookTitle);
+            bundle.putString("author", progress.bookAuthor);
+            bundle.putString("imageUrl", progress.coverImage); // Note: BookInformationFragment must accept imageUrl now
+
+            BookInformationFragment fragment = new BookInformationFragment();
+            fragment.setArguments(bundle);
+            ((HomeActivity) getActivity()).navigateFragment(fragment, true);
         }
     }
 
-    // =========================================================
-    // data models
-    // =========================================================
-    public static class Review {
-        public String username;
-        public float rating;
-        public String comment;
-        public String likeCount;
+    private void openReviewDetail(Review review) {
+        if (getActivity() instanceof HomeActivity) {
+            // Pass the UI Review object to ReviewFragment
+            Bundle bundle = new Bundle();
+            bundle.putString("bookTitle", review.getBookTitle());
+            bundle.putString("username", review.getFriendName());
+            bundle.putString("content", review.getContent());
+            bundle.putFloat("rating", review.getRating());
+            bundle.putInt("likes", review.getLikes());
+            bundle.putString("coverUrl", review.getCoverUrl());
 
-        public Review(String username, float rating, String comment, String likeCount) {
-            this.username = username;
-            this.rating = rating;
-            this.comment = comment;
-            this.likeCount = likeCount;
+            ReviewFragment fragment = new ReviewFragment();
+            fragment.setArguments(bundle);
+            ((HomeActivity) getActivity()).navigateFragment(fragment, true);
         }
     }
 
-    // =========================================================
-    // interfaces for clicks
-    // =========================================================
-    public interface OnBookClickListener {
-        void onBookClick(Book book);
-    }
+    // image loading
+    private void loadImageUrl(String urlStr, ImageView imageView) {
+        if (urlStr == null || urlStr.isEmpty()) return;
 
-    public interface OnReviewClickListener {
-        void onReviewClick(Review review);
+        executorService.execute(() -> {
+            try {
+                URL url = new URL(urlStr);
+                HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                connection.setDoInput(true);
+                connection.connect();
+                InputStream input = connection.getInputStream();
+                final Bitmap bitmap = BitmapFactory.decodeStream(input);
+
+                mainHandler.post(() -> {
+                    if (bitmap != null) {
+                        imageView.setImageBitmap(bitmap);
+                    }
+                });
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
     }
 
     // =========================================================
     // adapters
     // =========================================================
 
-    // --- recent activity adapter ---
     static class RecentActivityAdapter extends RecyclerView.Adapter<RecentActivityAdapter.VH> {
-        private final List<Book> data;
-        private final OnBookClickListener listener;
+        private final List<ReadProgress> data;
+        private final OnItemClickListener<ReadProgress> listener;
+        private final OtherUserProfileFragment parentFragment;
 
-        RecentActivityAdapter(List<Book> data, OnBookClickListener listener) {
+        RecentActivityAdapter(List<ReadProgress> data, OnItemClickListener<ReadProgress> listener) {
             this.data = data;
             this.listener = listener;
+            this.parentFragment = null;
+        }
+
+        // reference to the fragment to call loadImageUrl
+        RecentActivityAdapter(OtherUserProfileFragment fragment, List<ReadProgress> data, OnItemClickListener<ReadProgress> listener) {
+            this.data = data;
+            this.listener = listener;
+            this.parentFragment = fragment;
         }
 
         static class VH extends RecyclerView.ViewHolder {
@@ -228,46 +252,47 @@ public class OtherUserProfileFragment extends Fragment {
         @NonNull
         @Override
         public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View v = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_book, parent, false);
+            View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_book, parent, false);
             return new VH(v);
         }
 
         @Override
         public void onBindViewHolder(@NonNull VH h, int pos) {
-            Book item = data.get(pos);
-            h.title.setText(item.getTitle());
-            h.author.setText(item.getAuthor());
-            h.cover.setImageResource(item.getImageResId());
+            ReadProgress item = data.get(pos);
+            h.title.setText(item.bookTitle);
+            h.author.setText(item.bookAuthor);
 
-            // handles click
+            // URL loading instead of drawable
+            if (parentFragment != null && item.coverImage != null) {
+                parentFragment.loadImageUrl(item.coverImage, h.cover);
+            } else {
+                h.cover.setImageResource(R.drawable.the_maze_runner); // fallback
+            }
+
             h.itemView.setOnClickListener(v -> {
-                if (listener != null) {
-                    listener.onBookClick(item);
-                }
+                if (listener != null) listener.onItemClick(item);
             });
         }
 
         @Override
-        public int getItemCount() {
-            return data.size();
-        }
+        public int getItemCount() { return data.size(); }
     }
 
-    // --- recent reviews adapter ---
     static class RecentReviewsAdapter extends RecyclerView.Adapter<RecentReviewsAdapter.VH> {
         private final List<Review> data;
-        private final OnReviewClickListener listener;
+        private final OnItemClickListener<Review> listener;
+        private final OtherUserProfileFragment parentFragment;
 
-        RecentReviewsAdapter(List<Review> data, OnReviewClickListener listener) {
+        RecentReviewsAdapter(OtherUserProfileFragment fragment, List<Review> data, OnItemClickListener<Review> listener) {
             this.data = data;
             this.listener = listener;
+            this.parentFragment = fragment;
         }
 
         static class VH extends RecyclerView.ViewHolder {
             TextView username, review, likeCount;
             RatingBar rating;
-            ImageView likeBtn;
+            ImageView cover; // added to show review cover
 
             VH(@NonNull View v) {
                 super(v);
@@ -275,59 +300,34 @@ public class OtherUserProfileFragment extends Fragment {
                 review = v.findViewById(R.id.commentReviewTv);
                 likeCount = v.findViewById(R.id.likeCountCommentTv);
                 rating = v.findViewById(R.id.commentRating);
-                likeBtn = v.findViewById(R.id.likeBtnCommentIv);
             }
         }
 
         @NonNull
         @Override
         public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View v = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_comment_otheruser, parent, false);
+            View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_comment_otheruser, parent, false);
             return new VH(v);
         }
 
         @Override
         public void onBindViewHolder(@NonNull VH h, int pos) {
             Review item = data.get(pos);
-            h.username.setText(item.username);
-            h.review.setText(item.comment);
-            h.likeCount.setText(item.likeCount);
-            h.rating.setRating(item.rating);
+            h.username.setText("@" + item.getFriendName());
+            h.review.setText(item.getContent());
+            h.likeCount.setText(String.format("%,d likes", item.getLikes()));
+            h.rating.setRating(item.getRating());
 
-            if (h.likeBtn != null) {
-                h.likeBtn.setOnClickListener(v -> {
-                    boolean isCurrentlyLiked = Boolean.TRUE.equals(v.getTag());
-                    boolean newLikedState = !isCurrentlyLiked;
-                    v.setTag(newLikedState);
-                    h.likeBtn.setAlpha(newLikedState ? 1.0f : 0.6f);
-
-                    String reviewId = "user_review_" + Math.abs((item.username + "_" + item.comment).hashCode());
-                    BookRepository repo = new BookRepository(OpenLibraryClient.getInstance(v.getContext()));
-                    FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-                    String uid = user != null ? user.getUid() : "anonymous_user";
-
-                    repo.toggleReviewLike(uid, reviewId, newLikedState, new BookRepository.ResultCallback<Void>() {
-                        @Override
-                        public void onSuccess(Void unused) {}
-
-                        @Override
-                        public void onError(String message) {}
-                    });
-                });
-            }
-
-            // handles click
             h.itemView.setOnClickListener(v -> {
-                if (listener != null) {
-                    listener.onReviewClick(item);
-                }
+                if (listener != null) listener.onItemClick(item);
             });
         }
 
         @Override
-        public int getItemCount() {
-            return data.size();
-        }
+        public int getItemCount() { return data.size(); }
+    }
+
+    public interface OnItemClickListener<T> {
+        void onItemClick(T item);
     }
 }

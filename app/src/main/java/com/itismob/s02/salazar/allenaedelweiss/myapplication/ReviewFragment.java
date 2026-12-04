@@ -12,6 +12,7 @@ import android.widget.ImageView;
 import android.widget.RatingBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,6 +24,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.CommentReview;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +38,8 @@ public class ReviewFragment extends Fragment {
     private TextView likeCountTv;
     private RecyclerView commentsRv;
     private TextView noCommentsTv;
+    private EditText commentInputEt;
+    private ImageButton postCommentBtn;
     private BookRepository bookRepository;
 
     private boolean isFollowing = false;
@@ -66,6 +70,7 @@ public class ReviewFragment extends Fragment {
         ReviewFragment fragment = new ReviewFragment();
         if (review != null) {
             Bundle args = new Bundle();
+            args.putString("review_id", review.getReviewId());
             args.putString("book_title", review.getBookTitle());
             args.putString("date", review.getDate());
             args.putFloat("rating", review.getRating());
@@ -89,6 +94,8 @@ public class ReviewFragment extends Fragment {
         likeCountTv = view.findViewById(R.id.likeCountTv);
         commentsRv = view.findViewById(R.id.commentsRv);
         noCommentsTv = view.findViewById(R.id.noCommentsTv);
+        commentInputEt = view.findViewById(R.id.commentInputEt);
+        postCommentBtn = view.findViewById(R.id.postCommentBtn);
 
         TextView reviewByUsernameTv = view.findViewById(R.id.reviewByUsernameTv);
         TextView bookTitleTv = view.findViewById(R.id.bookTitleTv);
@@ -98,13 +105,21 @@ public class ReviewFragment extends Fragment {
         ImageView bookCoverIv = view.findViewById(R.id.bookCoverIv);
 
         if (getArguments() != null) {
+            String reviewId = getArguments().getString("review_id");
+            android.util.Log.d("ReviewFragment", "Review ID: " + reviewId);
             String title = getArguments().getString("book_title");
+            if (title == null) title = getArguments().getString("bookTitle");
+
             String date = getArguments().getString("date");
             float rating = getArguments().getFloat("rating", 0f);
             String content = getArguments().getString("content");
             int likes = getArguments().getInt("likes", 142);
             int coverRes = getArguments().getInt("book_cover_res", 0);
+            String coverUrl = getArguments().getString("cover_url");
+            if (coverUrl == null) coverUrl = getArguments().getString("coverUrl");
+
             String friendName = getArguments().getString("friend_name");
+            if (friendName == null) friendName = getArguments().getString("username");
 
             if (friendName != null && reviewByUsernameTv != null) {
                 reviewByUsernameTv.setText("Review by @" + friendName);
@@ -122,10 +137,19 @@ public class ReviewFragment extends Fragment {
             if (content != null && reviewCommentTv != null) reviewCommentTv.setText(content);
             if (likes > 0) {
                 likeCount = likes;
-                if (likeCountTv != null) likeCountTv.setText(String.format("%,d likes", likes));
+                if (likeCountTv != null) likeCountTv.setText(String.format(Locale.getDefault(), "%,d likes", likes));
             }
-            if (bookRatingBar != null && rating > 0) bookRatingBar.setRating(rating);
-            if (coverRes != 0 && bookCoverIv != null) bookCoverIv.setImageResource(coverRes);
+            if (bookRatingBar != null) {
+                bookRatingBar.setRating(rating > 0 ? rating : 0f);
+            }
+            if (coverUrl != null && !coverUrl.isEmpty() && bookCoverIv != null) {
+                com.bumptech.glide.Glide.with(this)
+                        .load(coverUrl)
+                        .placeholder(R.drawable.the_maze_runner)
+                        .into(bookCoverIv);
+            } else if (coverRes != 0 && bookCoverIv != null) {
+                bookCoverIv.setImageResource(coverRes);
+            }
         }
 
         bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
@@ -155,6 +179,83 @@ public class ReviewFragment extends Fragment {
             @Override
             public void onError(String message) {}
         });
+
+        // Post a comment
+        if (postCommentBtn != null) {
+            postCommentBtn.setOnClickListener(v -> {
+
+                String commentText = commentInputEt.getText().toString().trim();
+
+                // Check if comment is empty
+                if (commentText.isEmpty()) {
+                    commentInputEt.setError("Please enter a comment");
+                    return;
+                }
+
+                // Require a signed-in user
+                if (currentUser == null) {
+                    Toast.makeText(requireContext(),
+                            "Please sign in to comment",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                // Get the current review ID
+                String reviewId = getArguments() != null
+                        ? getArguments().getString("review_id")
+                        : null;
+
+                if (reviewId == null || reviewId.isEmpty()) {
+                    Toast.makeText(requireContext(),
+                            "Unable to identify this review",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                // Get username
+                String username = currentUser.getDisplayName();
+
+                if (username == null || username.isEmpty()) {
+                    username = "User";
+                }
+
+                // Create comment object
+                CommentReview newComment = new CommentReview(
+                        null,
+                        reviewId,
+                        currentUserId,
+                        username,
+                        commentText
+                );
+
+                // Save comment to Firestore
+                bookRepository.postComment(
+                        newComment,
+                        new BookRepository.ResultCallback<CommentReview>() {
+
+                            @Override
+                            public void onSuccess(CommentReview comment) {
+                                if (!isAdded()) return;
+
+                                commentInputEt.setText("");
+
+                                Toast.makeText(requireContext(),
+                                        "Comment posted!",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+
+                            @Override
+                            public void onError(String message) {
+                                if (!isAdded()) return;
+
+                                Toast.makeText(requireContext(),
+                                        "Failed to post comment: " + message,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                );
+            });
+        }
 
         // Back button navigation
         if (backBtn != null) {

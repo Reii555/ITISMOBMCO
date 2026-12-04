@@ -1,11 +1,13 @@
 package com.itismob.s02.salazar.allenaedelweiss.myapplication;
 
+import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -30,6 +32,7 @@ import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class ListDetailFragment extends Fragment {
 
@@ -38,7 +41,15 @@ public class ListDetailFragment extends Fragment {
     private RecyclerView rvPosters;
     private TextView tvNoBooks;
     private ImageView ivBackdrop;
+    private Button btnEditList;
+    private TextView tvLikes;
+    private ImageView ivLikeHeart;
+    private LinearLayout llLikesContainer;
+
     private BookRepository bookRepository;
+    private boolean isEditMode = false;
+    private boolean isListLiked = false;
+    private int currentLikesCount = 0;
 
     public ListDetailFragment() {
         // Required empty public constructor
@@ -77,17 +88,25 @@ public class ListDetailFragment extends Fragment {
         }
 
         ivBackdrop = view.findViewById(R.id.ivBackdrop);
+        ImageButton btnBack = view.findViewById(R.id.btnBack);
         ShapeableImageView ivAuthorAvatar = view.findViewById(R.id.ivAuthorAvatar);
         TextView tvAuthorName = view.findViewById(R.id.tvAuthorName);
         TextView tvTitle = view.findViewById(R.id.tvListDetailTitle);
         TextView tvDescription = view.findViewById(R.id.tvListDetailDescription);
         TextView tvCredit = view.findViewById(R.id.tvListDetailCredit);
-        TextView tvLikes = view.findViewById(R.id.tvListDetailLikes);
+        tvLikes = view.findViewById(R.id.tvListDetailLikes);
+        ivLikeHeart = view.findViewById(R.id.ivLikeHeart);
+        llLikesContainer = view.findViewById(R.id.llLikesContainer);
         LinearLayout llTagsContainer = view.findViewById(R.id.llTagsContainer);
         Button btnAddBooks = view.findViewById(R.id.btnAddBooksToDetailList);
         Button btnDeleteList = view.findViewById(R.id.btnDeleteList);
+        btnEditList = view.findViewById(R.id.btnEditList);
         tvNoBooks = view.findViewById(R.id.tvListDetailNoBooks);
         rvPosters = view.findViewById(R.id.rvListPosters);
+
+        if (btnBack != null) {
+            btnBack.setOnClickListener(v -> navigateBack());
+        }
 
         // Check list ownership (only current user can edit/add books/delete)
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
@@ -100,9 +119,11 @@ public class ListDetailFragment extends Fragment {
         if (isOwner) {
             if (btnAddBooks != null) btnAddBooks.setVisibility(View.VISIBLE);
             if (btnDeleteList != null) btnDeleteList.setVisibility(View.VISIBLE);
+            if (btnEditList != null) btnEditList.setVisibility(View.VISIBLE);
         } else {
             if (btnAddBooks != null) btnAddBooks.setVisibility(View.GONE);
             if (btnDeleteList != null) btnDeleteList.setVisibility(View.GONE);
+            if (btnEditList != null) btnEditList.setVisibility(View.GONE);
         }
 
         View.OnClickListener openAuthorProfileListener = v -> {
@@ -125,7 +146,58 @@ public class ListDetailFragment extends Fragment {
         }
         if (tvDescription != null) tvDescription.setText(currentList.getDescription());
         if (tvCredit != null) tvCredit.setText(currentList.getCredit());
-        if (tvLikes != null) tvLikes.setText("♥  " + currentList.getLikes() + " likes");
+
+        // Setup Likes
+        currentLikesCount = currentList.getLikes();
+        updateLikesUi();
+
+        if (currentUser != null && currentList.getListId() != null) {
+            bookRepository.isListLikedByUser(currentUser.getUid(), currentList.getListId(), new BookRepository.ResultCallback<Boolean>() {
+                @Override
+                public void onSuccess(Boolean liked) {
+                    if (!isAdded()) return;
+                    isListLiked = Boolean.TRUE.equals(liked);
+                    updateLikesUi();
+                }
+
+                @Override
+                public void onError(String message) {}
+            });
+        }
+
+        if (llLikesContainer != null) {
+            llLikesContainer.setOnClickListener(v -> {
+                if (currentList.getListId() == null) return;
+                FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+                String uid = user != null ? user.getUid() : "anonymous";
+
+                isListLiked = !isListLiked;
+                if (isListLiked) {
+                    currentLikesCount++;
+                } else {
+                    currentLikesCount = Math.max(0, currentLikesCount - 1);
+                }
+                updateLikesUi();
+
+                bookRepository.toggleListLike(uid, currentList.getListId(), isListLiked, new BookRepository.ResultCallback<Void>() {
+                    @Override
+                    public void onSuccess(Void data) {}
+
+                    @Override
+                    public void onError(String message) {
+                        if (!isAdded()) return;
+                        // Revert on error
+                        isListLiked = !isListLiked;
+                        if (isListLiked) {
+                            currentLikesCount++;
+                        } else {
+                            currentLikesCount = Math.max(0, currentLikesCount - 1);
+                        }
+                        updateLikesUi();
+                    }
+                });
+            });
+        }
 
         if (ivAuthorAvatar != null) {
             if (currentList.getAvatarResId() != 0) {
@@ -169,6 +241,11 @@ public class ListDetailFragment extends Fragment {
             btnAddBooks.setOnClickListener(v -> openBookSearchSelectionDialog());
         }
 
+        // Edit List Button Listener
+        if (btnEditList != null) {
+            btnEditList.setOnClickListener(v -> toggleEditMode(!isEditMode));
+        }
+
         // Delete List Button Listener
         if (btnDeleteList != null) {
             btnDeleteList.setOnClickListener(v -> confirmDeleteList());
@@ -176,6 +253,35 @@ public class ListDetailFragment extends Fragment {
 
         // Render 3-column posters grid
         renderPostersGrid();
+    }
+
+    private void updateLikesUi() {
+        if (tvLikes != null) {
+            tvLikes.setText(String.format(Locale.US, "%,d likes", currentLikesCount));
+        }
+        if (ivLikeHeart != null) {
+            if (isListLiked) {
+                ivLikeHeart.setImageTintList(ColorStateList.valueOf(0xFFFF4D6D));
+            } else {
+                ivLikeHeart.setImageTintList(ColorStateList.valueOf(0xFF99AABB));
+            }
+        }
+    }
+
+    private void toggleEditMode(boolean edit) {
+        this.isEditMode = edit;
+        if (btnEditList != null) {
+            if (isEditMode) {
+                btnEditList.setText("Done");
+                btnEditList.setBackgroundTintList(ColorStateList.valueOf(0xFF455A64));
+            } else {
+                btnEditList.setText("Edit");
+                btnEditList.setBackgroundTintList(ColorStateList.valueOf(0xFF37474F));
+            }
+        }
+        if (posterAdapter != null) {
+            posterAdapter.setEditMode(isEditMode);
+        }
     }
 
     private void confirmDeleteList() {
@@ -263,7 +369,7 @@ public class ListDetailFragment extends Fragment {
             currentList.getBooks().add(newBook);
             updateBackdrop();
             renderPostersGrid();
-            saveListToFirestore();
+            saveListToFirestore("List updated with new book!");
         });
 
         searchDialog.show(getChildFragmentManager(), "BookSearchSelectDialog");
@@ -295,12 +401,44 @@ public class ListDetailFragment extends Fragment {
                 rvPosters.setLayoutManager(new GridLayoutManager(requireContext(), 3));
                 rvPosters.setNestedScrollingEnabled(false);
                 posterAdapter = new MyBookRecyclerViewAdapter(books, false, this::openBookInformation);
+                posterAdapter.setEditMode(isEditMode);
+
+                FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+                boolean isOwner = currentUser != null && (
+                        (currentList.getUserId() != null && currentList.getUserId().equals(currentUser.getUid())) ||
+                        (currentList.getUsername() != null && currentList.getUsername().equalsIgnoreCase(currentUser.getDisplayName())) ||
+                        "me".equalsIgnoreCase(currentList.getUsername())
+                );
+
+                if (isOwner) {
+                    posterAdapter.setOnBookLongClickListener((book, position) -> {
+                        if (!isEditMode) {
+                            toggleEditMode(true);
+                            Toast.makeText(requireContext(), "Edit mode enabled. Tap ✕ to remove books.", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }
+
+                posterAdapter.setOnBookRemoveClickListener(this::removeBookFromList);
+
                 rvPosters.setAdapter(posterAdapter);
             }
         }
     }
 
-    private void saveListToFirestore() {
+    private void removeBookFromList(Book book, int position) {
+        if (currentList != null && currentList.getBooks() != null && position >= 0 && position < currentList.getBooks().size()) {
+            currentList.getBooks().remove(position);
+            updateBackdrop();
+            if (currentList.getBooks().isEmpty()) {
+                toggleEditMode(false);
+            }
+            renderPostersGrid();
+            saveListToFirestore("Removed \"" + book.getTitle() + "\" from list");
+        }
+    }
+
+    private void saveListToFirestore(String successMessage) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         String userId = currentList.getUserId() != null ? currentList.getUserId() : (user != null ? user.getUid() : "anonymous");
 
@@ -324,8 +462,22 @@ public class ListDetailFragment extends Fragment {
         bookRepository.saveBookList(list, new BookRepository.ResultCallback<BookList>() {
             @Override
             public void onSuccess(BookList data) {
-                if (isAdded()) {
-                    Toast.makeText(requireContext(), "List updated with new book!", Toast.LENGTH_SHORT).show();
+                if (data != null && data.listId != null) {
+                    currentList = new UserList(
+                            data.listId,
+                            currentList.getUserId() != null ? currentList.getUserId() : userId,
+                            currentList.getTitle(),
+                            currentList.getUsername(),
+                            currentList.getAvatarResId(),
+                            currentList.getDescription(),
+                            currentList.getCredit(),
+                            currentList.getBooks(),
+                            currentLikesCount,
+                            currentList.getTags()
+                    );
+                }
+                if (isAdded() && successMessage != null && !successMessage.isEmpty()) {
+                    Toast.makeText(requireContext(), successMessage, Toast.LENGTH_SHORT).show();
                 }
             }
 

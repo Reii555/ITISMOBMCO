@@ -81,8 +81,6 @@ public class SearchFragment extends Fragment {
         bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
 
         allBooks.clear();
-        allBooks.addAll(BookDataGenerator.getRecentActivityBooks());
-        allBooks.addAll(BookDataGenerator.getContinueReadingBooks());
 
         searchInputET = view.findViewById(R.id.searchInputET);
         optionReleaseDate = view.findViewById(R.id.optionReleaseDate);

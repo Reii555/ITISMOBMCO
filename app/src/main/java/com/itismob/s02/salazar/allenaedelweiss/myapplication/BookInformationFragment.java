@@ -123,11 +123,20 @@ public class BookInformationFragment extends Fragment {
                     if (!isAdded()) return;
 
                     if (firestoreReviews != null && !firestoreReviews.isEmpty()) {
+                        float totalStars = 0;
+                        for (BookReview br : firestoreReviews) {
+                            totalStars += br.stars;
+                        }
+                        float calculatedAvg = totalStars / firestoreReviews.size();
+                        if (ratingTv != null) {
+                            ratingTv.setText(String.format(Locale.getDefault(), "Average Rating: %.2f / 5", calculatedAvg));
+                        }
+
                         SimpleDateFormat sdf = new SimpleDateFormat("MMMM d, yyyy", Locale.US);
                         List<Review> convertedList = new ArrayList<>();
                         for (BookReview br : firestoreReviews) {
                             String dateStr = br.dateReviewed != null ? sdf.format(br.dateReviewed.toDate()) : "Recently";
-                            convertedList.add(new Review(
+                            Review r = new Review(
                                     dateStr,
                                     br.bookTitle != null ? br.bookTitle : title,
                                     br.stars,
@@ -137,7 +146,9 @@ public class BookInformationFragment extends Fragment {
                                     br.username != null ? br.username : "User",
                                     R.drawable.otherpfp,
                                     br.coverImage
-                            ));
+                            );
+                            r.setReviewId(br.reviewId);
+                            convertedList.add(r);
                         }
 
                         if (noReviewsTv != null) noReviewsTv.setVisibility(View.GONE);

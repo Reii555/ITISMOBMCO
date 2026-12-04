@@ -67,7 +67,16 @@ public class MyReviewRecyclerViewAdapter extends RecyclerView.Adapter<MyReviewRe
             holder.reviewBookTV.setText(item.getBookTitle());
         }
         if (holder.reviewRatingTV != null) {
-            holder.reviewRatingTV.setText(String.valueOf(item.getRating()));
+            int starCount = Math.round(item.getRating());
+            if (starCount > 0) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < starCount && i < 5; i++) {
+                    sb.append("★ ");
+                }
+                holder.reviewRatingTV.setText(sb.toString().trim());
+            } else {
+                holder.reviewRatingTV.setText(String.format(java.util.Locale.US, "%.1f", item.getRating()));
+            }
         }
         if (holder.reviewContentTV != null && item.getContent() != null) {
             holder.reviewContentTV.setText(item.getContent());

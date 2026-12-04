@@ -7,10 +7,8 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.WriteBatch;
-import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import retrofit2.Call;
@@ -166,17 +164,47 @@ public class BookRepository {
                 .orderBy("dateReviewed", Query.Direction.DESCENDING)
                 .limit(20)
                 .get()
-                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookReview.class)))
+                .addOnSuccessListener(snap -> {
+                    List<BookReview> reviews = new java.util.ArrayList<>();
+
+                    for (DocumentSnapshot document : snap.getDocuments()) {
+                        BookReview review = document.toObject(BookReview.class);
+
+                        if (review != null) {
+                            review.reviewId = document.getId();
+                            reviews.add(review);
+                        }
+                    }
+
+                    callback.onSuccess(reviews);
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
     public void getReviewsForBook(String bookId, ResultCallback<List<BookReview>> callback) {
         firestore.collection("reviews")
                 .whereEqualTo("bookId", bookId)
-                .orderBy("dateReviewed", Query.Direction.DESCENDING)
-                .limit(20)
                 .get()
-                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookReview.class)))
+                .addOnSuccessListener(snap -> {
+                    List<BookReview> reviews = new java.util.ArrayList<>();
+
+                    for (DocumentSnapshot document : snap.getDocuments()) {
+                        BookReview review = document.toObject(BookReview.class);
+
+                        if (review != null) {
+                            review.reviewId = document.getId();
+                            reviews.add(review);
+                        }
+                    }
+
+                    // Sort client-side by dateReviewed descending to avoid missing composite index error on Cloud Firestore
+                    Collections.sort(reviews, (r1, r2) -> {
+                        if (r1.dateReviewed == null || r2.dateReviewed == null) return 0;
+                        return r2.dateReviewed.compareTo(r1.dateReviewed);
+                    });
+
+                    callback.onSuccess(reviews);
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -209,12 +237,88 @@ public class BookRepository {
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
+
     // 7. COMMENTS ON REVIEWS
+
+    // POST COMMENT
     public void postComment(CommentReview comment, ResultCallback<CommentReview> callback) {
         DocumentReference ref = firestore.collection("commentReview").document();
         comment.commentId = ref.getId();
+
         ref.set(comment)
                 .addOnSuccessListener(unused -> callback.onSuccess(comment))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // GET COMMENTS FOR A REVIEW
+    public void getCommentsForReview(
+            String reviewId,
+            ResultCallback<List<CommentReview>> callback
+    ) {
+        firestore.collection("commentReview")
+                .whereEqualTo("reviewId", reviewId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    List<CommentReview> comments = snapshot.toObjects(CommentReview.class);
+                    Collections.sort(comments, (c1, c2) -> {
+                        if (c1.dateCommented == null || c2.dateCommented == null) return 0;
+                        return c1.dateCommented.compareTo(c2.dateCommented);
+                    });
+                    callback.onSuccess(comments);
+                })
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // DELETE COMMENT
+    public void deleteComment(
+            String commentId,
+            ResultCallback<Void> callback
+    ) {
+        firestore.collection("commentReview")
+                .document(commentId)
+                .delete()
+                .addOnSuccessListener(callback::onSuccess)
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // LIKE / UNLIKE COMMENT
+    public void toggleCommentLike(
+            String userId,
+            String commentId,
+            boolean shouldLike,
+            ResultCallback<Void> callback
+    ) {
+        String likeDocId = userId + "_" + commentId;
+
+        DocumentReference likeRef = firestore.collection("likedComments")
+                .document(likeDocId);
+
+        DocumentReference commentRef = firestore.collection("commentReview")
+                .document(commentId);
+
+        firestore.runTransaction(transaction -> {
+                    DocumentSnapshot likeSnapshot = transaction.get(likeRef);
+                    DocumentSnapshot commentSnapshot = transaction.get(commentRef);
+
+                    if (!commentSnapshot.exists()) {
+                        throw new IllegalStateException("Comment does not exist.");
+                    }
+
+                    if (shouldLike && !likeSnapshot.exists()) {
+                        java.util.Map<String, Object> likeData = new java.util.HashMap<>();
+                        likeData.put("userId", userId);
+                        likeData.put("commentId", commentId);
+
+                        transaction.set(likeRef, likeData);
+                        transaction.update(commentRef, "noLikes", FieldValue.increment(1));
+
+                    } else if (!shouldLike && likeSnapshot.exists()) {
+                        transaction.delete(likeRef);
+                        transaction.update(commentRef, "noLikes", FieldValue.increment(-1));
+                    }
+
+                    return null;
+                }).addOnSuccessListener(result -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -226,6 +330,51 @@ public class BookRepository {
         list.listId = ref.getId();
         ref.set(list)
                 .addOnSuccessListener(unused -> callback.onSuccess(list))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void deleteBookList(String listId, ResultCallback<Void> callback) {
+        if (listId == null || listId.isEmpty()) {
+            callback.onError("Invalid list ID");
+            return;
+        }
+        firestore.collection("list").document(listId)
+                .delete()
+                .addOnSuccessListener(unused -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void isListLikedByUser(String userId, String listId, ResultCallback<Boolean> callback) {
+        if (userId == null || listId == null || listId.isEmpty()) {
+            callback.onSuccess(false);
+            return;
+        }
+        String likeDocId = userId + "_" + listId;
+        firestore.collection("likedLists").document(likeDocId)
+                .get()
+                .addOnSuccessListener(snapshot -> callback.onSuccess(snapshot.exists()))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    public void toggleListLike(String userId, String listId, boolean shouldLike, ResultCallback<Void> callback) {
+        if (userId == null || listId == null || listId.isEmpty()) {
+            callback.onError("Invalid list or user ID");
+            return;
+        }
+        String likeDocId = userId + "_" + listId;
+        DocumentReference likeRef = firestore.collection("likedLists").document(likeDocId);
+        DocumentReference listRef = firestore.collection("list").document(listId);
+
+        WriteBatch batch = firestore.batch();
+        if (shouldLike) {
+            batch.set(likeRef, new LikedList(likeDocId, userId, listId));
+            batch.update(listRef, "noLikes", FieldValue.increment(1));
+        } else {
+            batch.delete(likeRef);
+            batch.update(listRef, "noLikes", FieldValue.increment(-1));
+        }
+        batch.commit()
+                .addOnSuccessListener(callback::onSuccess)
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -244,26 +393,32 @@ public class BookRepository {
                 });
     }
 
-    public void unfollowUser(String currentUserId, String targetUserId, ResultCallback<Void> callback) {
+    public void isFollowingUser(String currentUserId, String targetUserId, ResultCallback<Boolean> callback) {
+        if (currentUserId == null || targetUserId == null) {
+            callback.onSuccess(false);
+            return;
+        }
         firestore.collection("following").document(currentUserId)
-                .update("following", FieldValue.arrayRemove(targetUserId))
-                .addOnSuccessListener(callback::onSuccess)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    if (snapshot.exists()) {
+                        List<String> following = (List<String>) snapshot.get("following");
+                        callback.onSuccess(following != null && following.contains(targetUserId));
+                    } else {
+                        callback.onSuccess(false);
+                    }
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
-    public void isFollowingUser(String currentUserId, String targetUserId, ResultCallback<Boolean> callback) {
+    public void unfollowUser(String currentUserId, String targetUserId, ResultCallback<Void> callback) {
+        if (currentUserId == null || targetUserId == null) {
+            callback.onSuccess(null);
+            return;
+        }
         firestore.collection("following").document(currentUserId)
-                .get()
-                .addOnSuccessListener((DocumentSnapshot snapshot) -> {
-                    if (snapshot.exists() && snapshot.get("following") != null) {
-                        List<?> list = (List<?>) snapshot.get("following");
-                        if (list != null && list.contains(targetUserId)) {
-                            callback.onSuccess(true);
-                            return;
-                        }
-                    }
-                    callback.onSuccess(false);
-                })
+                .update("following", FieldValue.arrayRemove(targetUserId))
+                .addOnSuccessListener(callback::onSuccess)
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -296,14 +451,14 @@ public class BookRepository {
                             @NonNull Response<SearchResponse> response
                     ) {
                         if (response.isSuccessful() && response.body() != null) {
-                            List<Book> books = new ArrayList<>();
+                            List<Book> books = new java.util.ArrayList<>();
                             for (SearchResponse.BookSearchDoc doc : response.body().getDocs()) {
                                 String title = doc.title != null ? doc.title : "Untitled";
                                 String author = doc.getPrimaryAuthor();
                                 int year = doc.firstPublishYear != null ? doc.firstPublishYear : 2020;
                                 String coverUrl = doc.buildCoverUrl("M");
                                 books.add(new Book(
-                                        null, title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, R.drawable.the_maze_runner, coverUrl
+                                        null, title, author, "Open Library Work: " + doc.getWorkId(), "Fiction", year, 1000, 0f, com.itismob.s02.salazar.allenaedelweiss.myapplication.R.drawable.the_maze_runner, coverUrl
                                 ));
                             }
                             callback.onSuccess(books);
@@ -328,15 +483,42 @@ public class BookRepository {
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
-    // 14. DELETE LIST
-    public void deleteBookList(String listId, ResultCallback<Void> callback) {
-        if (listId == null || listId.isEmpty()) {
-            callback.onError("Invalid list ID");
+    public void getUserLists(String userId, ResultCallback<List<BookList>> callback) {
+        if (userId == null || userId.isEmpty()) {
+            callback.onSuccess(Collections.emptyList());
             return;
         }
-        firestore.collection("list").document(listId)
-                .delete()
-                .addOnSuccessListener(callback::onSuccess)
+        firestore.collection("list")
+                .whereEqualTo("userId", userId)
+                .get()
+                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookList.class)))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // 14. GET REVIEWS BY SPECIFIC USER
+    public void getUserReviews(String userId, ResultCallback<List<BookReview>> callback) {
+        firestore.collection("reviews")
+                .whereEqualTo("userId", userId)
+                .get()
+                .addOnSuccessListener(snap -> {
+                    List<BookReview> reviews = new java.util.ArrayList<>();
+
+                    for (DocumentSnapshot document : snap.getDocuments()) {
+                        BookReview review = document.toObject(BookReview.class);
+
+                        if (review != null) {
+                            review.reviewId = document.getId();
+                            reviews.add(review);
+                        }
+                    }
+
+                    Collections.sort(reviews, (r1, r2) -> {
+                        if (r1.dateReviewed == null || r2.dateReviewed == null) return 0;
+                        return r2.dateReviewed.compareTo(r1.dateReviewed);
+                    });
+
+                    callback.onSuccess(reviews);
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 }

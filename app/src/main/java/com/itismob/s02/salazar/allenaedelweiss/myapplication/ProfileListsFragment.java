@@ -57,6 +57,12 @@ public class ProfileListsFragment extends Fragment {
         loadUserLists();
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        loadUserLists();
+    }
+
     public void showCreateListDialog() {
         CreateListDialogFragment dialog = new CreateListDialogFragment();
         dialog.setOnListCreatedListener(this::loadUserLists);
@@ -64,12 +70,13 @@ public class ProfileListsFragment extends Fragment {
     }
 
     private void loadUserLists() {
-        bookRepository.getLists(new BookRepository.ResultCallback<List<BookList>>() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        String userId = user != null ? user.getUid() : null;
+
+        BookRepository.ResultCallback<List<BookList>> callback = new BookRepository.ResultCallback<List<BookList>>() {
             @Override
             public void onSuccess(List<BookList> firestoreLists) {
                 if (!isAdded()) return;
-
-                FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 
                 if (firestoreLists != null && !firestoreLists.isEmpty()) {
                     List<UserList> userLists = new ArrayList<>();
@@ -77,18 +84,35 @@ public class ProfileListsFragment extends Fragment {
                         List<Book> books = new ArrayList<>();
                         if (bl.books != null) {
                             for (BookList.BookSummary bs : bl.books) {
+                                String coverUrl = bs.coverImage;
                                 books.add(new Book(
+                                        bs.bookId,
                                         bs.title != null ? bs.title : "Untitled",
                                         bs.author != null ? bs.author : "Unknown",
                                         "",
+                                        "General",
+                                        2020,
+                                        1000,
                                         0f,
-                                        R.drawable.the_maze_runner
+                                        R.drawable.the_maze_runner,
+                                        coverUrl
                                 ));
                             }
                         }
+                        String authorName = "me";
+                        if (user != null) {
+                            if (user.getDisplayName() != null && !user.getDisplayName().isEmpty()) {
+                                authorName = user.getDisplayName();
+                            } else if (user.getEmail() != null && !user.getEmail().isEmpty()) {
+                                authorName = user.getEmail().split("@")[0];
+                            }
+                        }
+
                         userLists.add(new UserList(
+                                bl.listId,
+                                bl.userId != null ? bl.userId : (user != null ? user.getUid() : null),
                                 bl.title != null ? bl.title : "Untitled List",
-                                user != null && user.getDisplayName() != null ? user.getDisplayName() : "me",
+                                authorName,
                                 R.drawable.profile,
                                 bl.description != null ? bl.description : "",
                                 "(created on WormBoxd)",
@@ -118,7 +142,13 @@ public class ProfileListsFragment extends Fragment {
                 if (!isAdded()) return;
                 showEmptyLists();
             }
-        });
+        };
+
+        if (userId != null) {
+            bookRepository.getUserLists(userId, callback);
+        } else {
+            bookRepository.getLists(callback);
+        }
     }
 
     private void showEmptyLists() {

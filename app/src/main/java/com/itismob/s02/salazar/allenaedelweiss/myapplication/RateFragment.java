@@ -128,8 +128,14 @@ public class RateFragment extends Fragment {
 
                 FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
                 String userId = currentUser != null ? currentUser.getUid() : "anonymous_user";
-                String username = currentUser != null && currentUser.getDisplayName() != null && !currentUser.getDisplayName().isEmpty()
-                        ? currentUser.getDisplayName() : "Anonymous";
+                String username = "Anonymous";
+                if (currentUser != null) {
+                    if (currentUser.getDisplayName() != null && !currentUser.getDisplayName().isEmpty()) {
+                        username = currentUser.getDisplayName();
+                    } else if (currentUser.getEmail() != null && !currentUser.getEmail().isEmpty()) {
+                        username = currentUser.getEmail().split("@")[0];
+                    }
+                }
 
                 String bookId = finalTitle.toLowerCase().replaceAll("[^a-z0-9]", "_");
 
