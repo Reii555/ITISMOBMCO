@@ -12,6 +12,7 @@ import android.widget.ImageView;
 import android.widget.RatingBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,6 +24,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.CommentReview;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +38,8 @@ public class ReviewFragment extends Fragment {
     private TextView likeCountTv;
     private RecyclerView commentsRv;
     private TextView noCommentsTv;
+    private EditText commentInputEt;
+    private ImageButton postCommentBtn;
     private BookRepository bookRepository;
 
     private boolean isFollowing = false;
@@ -90,6 +94,8 @@ public class ReviewFragment extends Fragment {
         likeCountTv = view.findViewById(R.id.likeCountTv);
         commentsRv = view.findViewById(R.id.commentsRv);
         noCommentsTv = view.findViewById(R.id.noCommentsTv);
+        commentInputEt = view.findViewById(R.id.commentInputEt);
+        postCommentBtn = view.findViewById(R.id.postCommentBtn);
 
         TextView reviewByUsernameTv = view.findViewById(R.id.reviewByUsernameTv);
         TextView bookTitleTv = view.findViewById(R.id.bookTitleTv);
@@ -158,6 +164,83 @@ public class ReviewFragment extends Fragment {
             @Override
             public void onError(String message) {}
         });
+
+        // Post a comment
+        if (postCommentBtn != null) {
+            postCommentBtn.setOnClickListener(v -> {
+
+                String commentText = commentInputEt.getText().toString().trim();
+
+                // Check if comment is empty
+                if (commentText.isEmpty()) {
+                    commentInputEt.setError("Please enter a comment");
+                    return;
+                }
+
+                // Require a signed-in user
+                if (currentUser == null) {
+                    Toast.makeText(requireContext(),
+                            "Please sign in to comment",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                // Get the current review ID
+                String reviewId = getArguments() != null
+                        ? getArguments().getString("review_id")
+                        : null;
+
+                if (reviewId == null || reviewId.isEmpty()) {
+                    Toast.makeText(requireContext(),
+                            "Unable to identify this review",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                // Get username
+                String username = currentUser.getDisplayName();
+
+                if (username == null || username.isEmpty()) {
+                    username = "User";
+                }
+
+                // Create comment object
+                CommentReview newComment = new CommentReview(
+                        null,
+                        reviewId,
+                        currentUserId,
+                        username,
+                        commentText
+                );
+
+                // Save comment to Firestore
+                bookRepository.postComment(
+                        newComment,
+                        new BookRepository.ResultCallback<CommentReview>() {
+
+                            @Override
+                            public void onSuccess(CommentReview comment) {
+                                if (!isAdded()) return;
+
+                                commentInputEt.setText("");
+
+                                Toast.makeText(requireContext(),
+                                        "Comment posted!",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+
+                            @Override
+                            public void onError(String message) {
+                                if (!isAdded()) return;
+
+                                Toast.makeText(requireContext(),
+                                        "Failed to post comment: " + message,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                );
+            });
+        }
 
         // Back button navigation
         if (backBtn != null) {
