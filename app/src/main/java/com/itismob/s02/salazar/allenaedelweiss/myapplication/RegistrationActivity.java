@@ -175,6 +175,7 @@ public class RegistrationActivity extends AppCompatActivity {
                 if (finalEmulatorRunning) {
                     try {
                         mAuth.useEmulator(host, 9099);
+                        com.google.firebase.firestore.FirebaseFirestore.getInstance().useEmulator(host, 8080);
                         Toast.makeText(RegistrationActivity.this, "Connected to Local Emulator", Toast.LENGTH_SHORT).show();
                     } catch (IllegalStateException e) {
                         // useEmulator was already called previously in MainActivity
