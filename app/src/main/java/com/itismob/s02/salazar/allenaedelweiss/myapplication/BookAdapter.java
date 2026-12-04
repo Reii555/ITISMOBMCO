@@ -1,4 +1,3 @@
-
 package com.itismob.s02.salazar.allenaedelweiss.myapplication;
 
 import android.view.LayoutInflater;
@@ -10,27 +9,26 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 import java.util.List;
+import java.util.Locale;
 
 public class BookAdapter extends RecyclerView.Adapter<BookAdapter.BookViewHolder> {
 
     private final List<Book> books;
     private final OnBookClickListener listener;
 
-    // Click listener
     public interface OnBookClickListener {
         void onBookClick(Book book);
     }
 
-    // Constructor with click listener
     public BookAdapter(List<Book> books, OnBookClickListener listener) {
         this.books = books;
         this.listener = listener;
     }
 
-    // Original constructor for other screens
     public BookAdapter(List<Book> books) {
         this(books, null);
     }
@@ -52,11 +50,30 @@ public class BookAdapter extends RecyclerView.Adapter<BookAdapter.BookViewHolder
 
         Book book = books.get(position);
 
-        holder.title.setText(book.getTitle());
-        holder.author.setText(book.getAuthor());
-        holder.cover.setImageResource(book.getImageResId());
+        if (holder.title != null) holder.title.setText(book.getTitle());
+        if (holder.author != null) holder.author.setText(book.getAuthor());
 
-        // Book click
+        if (holder.rating != null) {
+            if (book.getRating() > 0) {
+                holder.rating.setText(String.format(Locale.US, "%.2f", book.getRating()));
+            } else {
+                holder.rating.setText("5.00");
+            }
+        }
+
+        if (holder.cover != null) {
+            if (book.getCoverUrl() != null && !book.getCoverUrl().isEmpty()) {
+                Glide.with(holder.itemView.getContext())
+                        .load(book.getCoverUrl())
+                        .placeholder(R.drawable.the_maze_runner)
+                        .into(holder.cover);
+            } else if (book.getImageResId() != 0) {
+                holder.cover.setImageResource(book.getImageResId());
+            } else {
+                holder.cover.setImageResource(R.drawable.the_maze_runner);
+            }
+        }
+
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
                 listener.onBookClick(book);
@@ -66,13 +83,13 @@ public class BookAdapter extends RecyclerView.Adapter<BookAdapter.BookViewHolder
 
     @Override
     public int getItemCount() {
-        return books.size();
+        return books != null ? books.size() : 0;
     }
 
     static class BookViewHolder extends RecyclerView.ViewHolder {
 
         ImageView cover;
-        TextView title, author;
+        TextView title, author, rating;
 
         BookViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -80,6 +97,7 @@ public class BookAdapter extends RecyclerView.Adapter<BookAdapter.BookViewHolder
             cover = itemView.findViewById(R.id.bookCoverIV);
             title = itemView.findViewById(R.id.bookTitleTV);
             author = itemView.findViewById(R.id.bookAuthorTV);
+            rating = itemView.findViewById(R.id.bookRatingTv);
         }
     }
 }
