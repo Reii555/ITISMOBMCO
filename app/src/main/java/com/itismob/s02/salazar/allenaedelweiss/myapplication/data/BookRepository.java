@@ -184,8 +184,6 @@ public class BookRepository {
     public void getReviewsForBook(String bookId, ResultCallback<List<BookReview>> callback) {
         firestore.collection("reviews")
                 .whereEqualTo("bookId", bookId)
-                .orderBy("dateReviewed", Query.Direction.DESCENDING)
-                .limit(20)
                 .get()
                 .addOnSuccessListener(snap -> {
                     List<BookReview> reviews = new java.util.ArrayList<>();
@@ -198,6 +196,12 @@ public class BookRepository {
                             reviews.add(review);
                         }
                     }
+
+                    // Sort client-side by dateReviewed descending to avoid missing composite index error on Cloud Firestore
+                    Collections.sort(reviews, (r1, r2) -> {
+                        if (r1.dateReviewed == null || r2.dateReviewed == null) return 0;
+                        return r2.dateReviewed.compareTo(r1.dateReviewed);
+                    });
 
                     callback.onSuccess(reviews);
                 })
@@ -253,10 +257,15 @@ public class BookRepository {
     ) {
         firestore.collection("commentReview")
                 .whereEqualTo("reviewId", reviewId)
-                .orderBy("dateCommented", Query.Direction.ASCENDING)
                 .get()
-                .addOnSuccessListener(snapshot ->
-                        callback.onSuccess(snapshot.toObjects(CommentReview.class)))
+                .addOnSuccessListener(snapshot -> {
+                    List<CommentReview> comments = snapshot.toObjects(CommentReview.class);
+                    Collections.sort(comments, (c1, c2) -> {
+                        if (c1.dateCommented == null || c2.dateCommented == null) return 0;
+                        return c1.dateCommented.compareTo(c2.dateCommented);
+                    });
+                    callback.onSuccess(comments);
+                })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
@@ -490,8 +499,6 @@ public class BookRepository {
     public void getUserReviews(String userId, ResultCallback<List<BookReview>> callback) {
         firestore.collection("reviews")
                 .whereEqualTo("userId", userId)
-                .orderBy("dateReviewed", Query.Direction.DESCENDING)
-                .limit(20)
                 .get()
                 .addOnSuccessListener(snap -> {
                     List<BookReview> reviews = new java.util.ArrayList<>();
@@ -504,6 +511,11 @@ public class BookRepository {
                             reviews.add(review);
                         }
                     }
+
+                    Collections.sort(reviews, (r1, r2) -> {
+                        if (r1.dateReviewed == null || r2.dateReviewed == null) return 0;
+                        return r2.dateReviewed.compareTo(r1.dateReviewed);
+                    });
 
                     callback.onSuccess(reviews);
                 })
