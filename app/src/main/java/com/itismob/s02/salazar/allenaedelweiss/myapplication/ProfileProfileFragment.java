@@ -66,6 +66,7 @@ public class ProfileProfileFragment extends Fragment {
         // load details from Firestore
         loadUserProfile();
         loadReviewCount();
+        loadFollowCounts();
 
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
         if (currentUser != null && tvUsername != null) {
@@ -246,18 +247,6 @@ public class ProfileProfileFragment extends Fragment {
                         tvUsername.setText("@" + username);
                     }
 
-                    // Get followers and following counts
-                    Long followers = documentSnapshot.getLong("followersCount");
-                    Long following = documentSnapshot.getLong("followingCount");
-
-                    numFollowersTV.setText(
-                            String.valueOf(followers != null ? followers : 0)
-                    );
-
-                    numFollowingTV.setText(
-                            String.valueOf(following != null ? following : 0)
-                    );
-
                 })
                 .addOnFailureListener(e -> {
                     if (!isAdded()) return;
@@ -339,18 +328,30 @@ public class ProfileProfileFragment extends Fragment {
                 });
 
         // FOLLOWERS
-        db.collection("following")
-                .whereArrayContains("following", userId)
+        db.collection("users")
+                .document(userId)
                 .get()
-                .addOnSuccessListener(snapshot -> {
+                .addOnSuccessListener(userSnapshot -> {
                     if (!isAdded() || getView() == null) return;
 
-                    int followersCount = snapshot.size();
+                    String username = userSnapshot.getString("username");
 
-                    TextView followersTV = requireView()
-                            .findViewById(R.id.numFollowersTV);
+                    if (username == null || username.isEmpty()) return;
 
-                    followersTV.setText(String.valueOf(followersCount));
+                    db.collection("following")
+                            .whereArrayContains("following", username)
+                            .get()
+                            .addOnSuccessListener(snapshot -> {
+                                if (!isAdded() || getView() == null) return;
+
+                                int followersCount = snapshot.size();
+
+                                TextView followersTV = requireView()
+                                        .findViewById(R.id.numFollowersTV);
+
+                                followersTV.setText(String.valueOf(followersCount));
+
+                            });
                 });
     }
 
