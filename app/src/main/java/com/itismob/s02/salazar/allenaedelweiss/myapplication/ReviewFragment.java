@@ -368,7 +368,7 @@ public class ReviewFragment extends Fragment {
                 }
             });
         }
-        // DEBUGGING
+
         // Like / Unlike review toggle
         String title = getArguments() != null ? getArguments().getString("book_title", "review") : "review";
         String reviewId = (getArguments() != null && getArguments().getString("review_id") != null)
@@ -674,12 +674,22 @@ public class ReviewFragment extends Fragment {
         public void onBindViewHolder(@NonNull VH h, int pos) {
             CommentItem item = items.get(pos);
             if (h.username != null) h.username.setText(item.username);
+            if (h.username != null) {
+                h.username.setOnClickListener(v ->
+                        openCommenterProfile(item.userId)
+                );
+            }
             if (h.comment != null) h.comment.setText(item.comment);
             if (h.likeCount != null) {
                 h.likeCount.setText(String.format(Locale.getDefault(), "%,d likes", item.likesCount));
             }
             if (h.rating != null) h.rating.setRating(item.rating);
             if (h.avatar != null && item.avatarRes != 0) h.avatar.setImageResource(item.avatarRes);
+            if (h.avatar != null) {
+                h.avatar.setOnClickListener(v ->
+                        openCommenterProfile(item.userId)
+                );
+            }
 
             if (h.optionsBtn != null) {
                 boolean isOwner = currentUserId != null
@@ -756,6 +766,44 @@ public class ReviewFragment extends Fragment {
                         }
                     });
                 });
+            }
+        }
+
+        // Opens commenter's profile page by pressing commenter's PFP or username handle
+        private void openCommenterProfile(String userId) {
+            if (userId == null || userId.isEmpty()) {
+                Toast.makeText(requireContext(),
+                        "Unable to open this user's profile",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+
+            if (currentUser == null) {
+                return;
+            }
+
+            // Check if the clicked commenter is the logged-in user
+            if (currentUser.getUid().equals(userId)) {
+
+                // Navigate to your own profile
+                if (getActivity() instanceof HomeActivity) {
+                    ((HomeActivity) getActivity()).navigateFragment(
+                            new ProfileFragment(),
+                            true
+                    );
+                }
+
+            } else {
+
+                // Navigate to another user's profile
+                if (getActivity() instanceof HomeActivity) {
+                    ((HomeActivity) getActivity()).navigateFragment(
+                            OtherUserProfileFragment.newInstance(userId),
+                            true
+                    );
+                }
             }
         }
 
