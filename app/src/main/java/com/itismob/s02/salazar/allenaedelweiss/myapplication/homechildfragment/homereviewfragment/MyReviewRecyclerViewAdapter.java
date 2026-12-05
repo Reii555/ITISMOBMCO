@@ -67,15 +67,21 @@ public class MyReviewRecyclerViewAdapter extends RecyclerView.Adapter<MyReviewRe
             holder.reviewBookTV.setText(item.getBookTitle());
         }
         if (holder.reviewRatingTV != null) {
-            int starCount = Math.round(item.getRating());
-            if (starCount > 0) {
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < starCount && i < 5; i++) {
-                    sb.append("★ ");
-                }
-                holder.reviewRatingTV.setText(sb.toString().trim());
-            } else {
+            if (layoutResId == R.layout.item_review_popular) {
+                // item_review_popular.xml already has a yellow star ImageView next to this TextView
                 holder.reviewRatingTV.setText(String.format(java.util.Locale.US, "%.1f", item.getRating()));
+            } else {
+                // item_review_newfromfriends.xml displays gold star characters directly
+                int starCount = Math.round(item.getRating());
+                if (starCount > 0) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < starCount && i < 5; i++) {
+                        sb.append("★\uFE0E ");
+                    }
+                    holder.reviewRatingTV.setText(sb.toString().trim());
+                } else {
+                    holder.reviewRatingTV.setText("0.0");
+                }
             }
         }
         if (holder.reviewContentTV != null && item.getContent() != null) {
