@@ -527,6 +527,60 @@ public class BookRepository {
     }
 
     // 9. FOLLOWING
+    public void getMutualFriends(String currentUserId, String currentUsername, ResultCallback<Set<String>> callback) {
+        if (currentUserId == null || currentUserId.isEmpty()) {
+            callback.onSuccess(Collections.emptySet());
+            return;
+        }
+
+        // 1. Get the list of users that currentUser follows
+        firestore.collection("following").document(currentUserId)
+                .get()
+                .addOnSuccessListener(myDoc -> {
+                    List<String> iFollow = myDoc.exists() ? (List<String>) myDoc.get("following") : null;
+                    if (iFollow == null || iFollow.isEmpty()) {
+                        callback.onSuccess(Collections.emptySet());
+                        return;
+                    }
+
+                    // 2. Check all "following" docs to see who follows currentUser back (by UID or username)
+                    firestore.collection("following")
+                            .get()
+                            .addOnSuccessListener(allFollowDocs -> {
+                                Set<String> followsMeBack = new HashSet<>();
+                                String cleanUsername = currentUsername != null
+                                        ? currentUsername.trim().replace("@", "")
+                                        : "";
+
+                                for (DocumentSnapshot doc : allFollowDocs.getDocuments()) {
+                                    List<String> theirFollowing = (List<String>) doc.get("following");
+                                    if (theirFollowing != null) {
+                                        boolean followsMyUid = theirFollowing.contains(currentUserId);
+                                        boolean followsMyUsername = !cleanUsername.isEmpty()
+                                                && (theirFollowing.contains(cleanUsername)
+                                                || theirFollowing.contains("@" + cleanUsername));
+
+                                        if (followsMyUid || followsMyUsername) {
+                                            followsMeBack.add(doc.getId());
+                                        }
+                                    }
+                                }
+
+                                // 3. Keep only mutual friends (both directions exist)
+                                Set<String> mutuals = new HashSet<>();
+                                for (String target : iFollow) {
+                                    String cleanTarget = target.trim().replace("@", "");
+                                    if (followsMeBack.contains(target) || followsMeBack.contains(cleanTarget)) {
+                                        mutuals.add(cleanTarget);
+                                    }
+                                }
+                                callback.onSuccess(mutuals);
+                            })
+                            .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+                })
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
     public void followUser(String currentUserId, String targetUserId, ResultCallback<Void> callback) {
         firestore.collection("following").document(currentUserId)
                 .update("following", FieldValue.arrayUnion(targetUserId))

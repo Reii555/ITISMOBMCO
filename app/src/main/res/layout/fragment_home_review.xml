@@ -58,8 +58,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                tools:listitem="@layout/item_review_newfromfriends" />
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+                <!--tools:listitem="@layout/item_review_newfromfriends"-->
 
             <!-- POPULAR THIS WEEK SECTION HEADER -->
             <LinearLayout
@@ -88,8 +88,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                tools:listitem="@layout/item_review_popular" />
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+                <!--tools:listitem="@layout/item_review_popular"-->
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

@@ -14,6 +14,8 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.HomeActivity;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.Review;
@@ -25,8 +27,11 @@ import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryCli
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 public class HomeReviewFragment extends Fragment {
 
@@ -37,6 +42,11 @@ public class HomeReviewFragment extends Fragment {
     private TextView noHomeReviewsTv;
     private NestedScrollView homeReviewScrollView;
     private LinearLayout stickyHeaderContainer;
+    private TextView stickyHeaderTv;
+
+    private RecyclerView rvFriends;
+    private View popularHeader;
+    private boolean hasFriendsSection = false;
 
     public HomeReviewFragment() {
         // Required empty public constructor
@@ -61,8 +71,10 @@ public class HomeReviewFragment extends Fragment {
         noHomeReviewsTv = view.findViewById(R.id.noHomeReviewsTv);
         homeReviewScrollView = view.findViewById(R.id.homeReviewScrollView);
         stickyHeaderContainer = view.findViewById(R.id.stickyHeaderContainer);
+        stickyHeaderTv = view.findViewById(R.id.stickyHeaderTv);
+        popularHeader = view.findViewById(R.id.popularThisWeekHeaderLayout);
 
-        RecyclerView rvFriends = view.findViewById(R.id.homeReviewListFriendsRv);
+        rvFriends = view.findViewById(R.id.homeReviewListFriendsRv);
         RecyclerView rvPopular = view.findViewById(R.id.homeReviewListPopularRv);
 
         friendsAdapter = new MyReviewRecyclerViewAdapter(new ArrayList<>(), R.layout.item_review_newfromfriends, review -> {
@@ -89,21 +101,18 @@ public class HomeReviewFragment extends Fragment {
             rvPopular.setAdapter(popularAdapter);
         }
 
-        loadFirestoreReviews();
-
-        TextView stickyHeaderTv = view.findViewById(R.id.stickyHeaderTv);
-        View popularHeader = view.findViewById(R.id.popularThisWeekHeaderLayout);
-
+        // Your original scroll listener, updated only to respect hasFriendsSection
         if (homeReviewScrollView != null && popularHeader != null && stickyHeaderTv != null) {
             homeReviewScrollView.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener) (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
-                int popularTop = popularHeader.getTop();
-                if (scrollY >= popularTop) {
+                if (!hasFriendsSection || scrollY >= popularHeader.getTop()) {
                     stickyHeaderTv.setText("Popular this week");
                 } else {
                     stickyHeaderTv.setText("New from friends");
                 }
             });
         }
+
+        loadFirestoreReviews();
     }
 
     private void loadFirestoreReviews() {
@@ -119,6 +128,7 @@ public class HomeReviewFragment extends Fragment {
 
                 SimpleDateFormat sdf = new SimpleDateFormat("MMMM d, yyyy", Locale.US);
                 List<Review> convertedList = new ArrayList<>();
+                Map<Review, String> reviewAuthorIds = new HashMap<>();
 
                 for (BookReview br : firestoreReviews) {
                     String dateStr = br.dateReviewed != null
@@ -139,18 +149,59 @@ public class HomeReviewFragment extends Fragment {
                     );
                     r.setReviewId(br.reviewId);
                     convertedList.add(r);
+                    if (br.userId != null) {
+                        reviewAuthorIds.put(r, br.userId);
+                    }
                 }
 
                 if (convertedList.isEmpty()) {
                     showEmptyState();
-                } else {
-                    showContentState();
-                    List<Review> popularList = new ArrayList<>(convertedList);
-                    Collections.sort(popularList, (r1, r2) -> Integer.compare(r2.getLikes(), r1.getLikes()));
-
-                    friendsAdapter.updateData(convertedList);
-                    popularAdapter.updateData(popularList);
+                    return;
                 }
+
+                showContentState();
+
+                // Popular this week always gets all reviews sorted by likes
+                List<Review> popularList = new ArrayList<>(convertedList);
+                Collections.sort(popularList, (r1, r2) -> Integer.compare(r2.getLikes(), r1.getLikes()));
+                popularAdapter.updateData(popularList);
+
+                // Filter "New from friends" to only mutual friends
+                FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+                if (currentUser == null) {
+                    updateFriendsSection(new ArrayList<>());
+                    return;
+                }
+
+                String myUsername = currentUser.getDisplayName();
+                if ((myUsername == null || myUsername.isEmpty()) && currentUser.getEmail() != null) {
+                    myUsername = currentUser.getEmail().split("@")[0];
+                }
+
+                bookRepository.getMutualFriends(currentUser.getUid(), myUsername, new BookRepository.ResultCallback<Set<String>>() {
+                    @Override
+                    public void onSuccess(Set<String> mutualFriends) {
+                        if (!isAdded()) return;
+                        List<Review> friendsReviews = new ArrayList<>();
+                        if (mutualFriends != null && !mutualFriends.isEmpty()) {
+                            for (Review r : convertedList) {
+                                String authorUid = reviewAuthorIds.get(r);
+                                String authorName = r.getFriendName() != null ? r.getFriendName().replace("@", "") : "";
+                                if ((authorUid != null && mutualFriends.contains(authorUid))
+                                        || mutualFriends.contains(authorName)) {
+                                    friendsReviews.add(r);
+                                }
+                            }
+                        }
+                        updateFriendsSection(friendsReviews);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (!isAdded()) return;
+                        updateFriendsSection(new ArrayList<>());
+                    }
+                });
             }
 
             @Override
@@ -159,6 +210,26 @@ public class HomeReviewFragment extends Fragment {
                 showEmptyState();
             }
         });
+    }
+
+    private void updateFriendsSection(List<Review> friendsReviews) {
+        hasFriendsSection = !friendsReviews.isEmpty();
+
+        if (rvFriends != null) {
+            rvFriends.setVisibility(hasFriendsSection ? View.VISIBLE : View.GONE);
+        }
+
+        // Hide the in-scroll "Popular this week" header when there are no friends,
+        // because the sticky header at the top already says "Popular this week" (prevents doubling!)
+        if (popularHeader != null) {
+            popularHeader.setVisibility(hasFriendsSection ? View.VISIBLE : View.GONE);
+        }
+
+        if (stickyHeaderTv != null) {
+            stickyHeaderTv.setText(hasFriendsSection ? "New from friends" : "Popular this week");
+        }
+
+        friendsAdapter.updateData(friendsReviews);
     }
 
     private void showEmptyState() {
