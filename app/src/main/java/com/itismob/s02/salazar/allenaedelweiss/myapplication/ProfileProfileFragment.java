@@ -14,7 +14,12 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import android.widget.ImageView;
 
+import com.bumptech.glide.Glide;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.User;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
@@ -53,7 +58,11 @@ public class ProfileProfileFragment extends Fragment {
         bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
 
         TextView tvUsername = view.findViewById(R.id.tvProfileUsername);
+        Button editBtn = view.findViewById(R.id.editBtn);
         Button logoutBtn = view.findViewById(R.id.logoutBtn);
+
+        // Load username, bio, and profile picture from Firestore
+        loadUserProfile();
 
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
         if (currentUser != null && tvUsername != null) {
@@ -105,6 +114,19 @@ public class ProfileProfileFragment extends Fragment {
             }
         }
 
+        // Edit Profile
+        if (editBtn != null) {
+            editBtn.setOnClickListener(v -> {
+                EditProfileFragment fragment = new EditProfileFragment();
+
+                getParentFragmentManager()
+                        .beginTransaction()
+                        .replace(R.id.profileChildFragment, fragment)
+                        .addToBackStack(null)
+                        .commit();
+            });
+        }
+
         // Logout
         if (logoutBtn != null) {
             logoutBtn.setOnClickListener(v -> {
@@ -142,4 +164,91 @@ public class ProfileProfileFragment extends Fragment {
                 .addToBackStack(null)
                 .commit();
     }
+
+
+    private void loadUserProfile() {
+
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (currentUser == null) {
+            return;
+        }
+
+        String userId = currentUser.getUid();
+
+        TextView tvUsername = getView().findViewById(R.id.tvProfileUsername);
+        TextView tvBio = getView().findViewById(R.id.tvProfileBio);
+        ImageView profileImage = getView().findViewById(R.id.profileImageIV);
+
+        FirebaseFirestore.getInstance()
+                .collection("users")
+                .document(userId)
+                .get()
+                .addOnSuccessListener(documentSnapshot -> {
+
+                    if (!isAdded() || getView() == null) {
+                        return;
+                    }
+
+                    if (documentSnapshot.exists()) {
+
+                        User user = documentSnapshot.toObject(User.class);
+
+                        if (user != null) {
+
+                            // username
+                            String username = user.getUsername();
+
+                            if (username != null && !username.isEmpty()) {
+                                if (username.startsWith("@")) {
+                                    tvUsername.setText(username);
+                                } else {
+                                    tvUsername.setText("@" + username);
+                                }
+                            }
+
+                            // bio
+                            String bio = user.getBio();
+
+                            if (bio != null && !bio.isEmpty()) {
+                                tvBio.setText(bio);
+                            } else {
+                                tvBio.setText("Recommend ur favorite book!");
+                            }
+
+                            // profile picture
+                            String imageUrl = user.getProfilePictureUrl();
+
+                            if (imageUrl != null && !imageUrl.isEmpty()) {
+                                Glide.with(this)
+                                        .load(imageUrl)
+                                        .placeholder(R.drawable.profile)
+                                        .error(R.drawable.profile)
+                                        .into(profileImage);
+                            }
+                        }
+
+                    } else {
+                        // Fallback if the Firestore document does not exist
+                        String username = currentUser.getDisplayName();
+
+                        if (username == null || username.isEmpty()) {
+                            username = currentUser.getEmail().split("@")[0];
+                        }
+
+                        tvUsername.setText("@" + username);
+                    }
+
+                })
+                .addOnFailureListener(e -> {
+                    if (!isAdded()) return;
+
+                    Toast.makeText(
+                            requireContext(),
+                            "Failed to load profile: " + e.getMessage(),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+    }
+
 }

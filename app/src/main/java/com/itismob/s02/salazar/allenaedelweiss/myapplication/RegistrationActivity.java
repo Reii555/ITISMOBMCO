@@ -25,6 +25,8 @@ import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserProfileChangeRequest;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.User;
 
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -37,6 +39,7 @@ public class RegistrationActivity extends AppCompatActivity {
     Button signUpBtn;
 
     private FirebaseAuth mAuth;
+    private FirebaseFirestore db;
 
     EditText usernameSUTv;
 
@@ -58,6 +61,7 @@ public class RegistrationActivity extends AppCompatActivity {
         });
 
         mAuth = FirebaseAuth.getInstance();
+        db = FirebaseFirestore.getInstance();
 
         loginTv = findViewById(R.id.loginTv);
 
@@ -127,27 +131,74 @@ public class RegistrationActivity extends AppCompatActivity {
                             if (task.isSuccessful()) {
 
                                 FirebaseUser user = mAuth.getCurrentUser();
+
                                 if (user != null) {
-                                    UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
-                                            .setDisplayName(username)
-                                            .build();
+
+                                    String userId = user.getUid();
+
+                                    // Update Firebase Authentication profile
+                                    UserProfileChangeRequest profileUpdates =
+                                            new UserProfileChangeRequest.Builder()
+                                                    .setDisplayName(username)
+                                                    .build();
 
                                     user.updateProfile(profileUpdates)
-                                            .addOnCompleteListener(new OnCompleteListener<Void>() {
-                                                @Override
-                                                public void onComplete(@NonNull Task<Void> updateTask) {
-                                                    if (updateTask.isSuccessful()) {
-                                                        Toast.makeText(RegistrationActivity.this, "Registration Successful", Toast.LENGTH_SHORT).show();
+                                            .addOnCompleteListener(updateTask -> {
 
-                                                        Intent intent = new Intent(RegistrationActivity.this, MainActivity.class);
-                                                        startActivity(intent);
-                                                        finish();
-                                                    } else {
-                                                        Toast.makeText(RegistrationActivity.this, "Failed to save username: " + updateTask.getException().getMessage(), Toast.LENGTH_SHORT).show();
-                                                    }
+                                                if (updateTask.isSuccessful()) {
+
+                                                    // Create a User object for Firestore
+                                                    User newUser = new User(
+                                                            userId,
+                                                            username,
+                                                            email,
+                                                            "",
+                                                            ""
+                                                    );
+
+                                                    // Save user information to Firestore
+                                                    db.collection("users")
+                                                            .document(userId)
+                                                            .set(newUser)
+                                                            .addOnSuccessListener(aVoid -> {
+
+                                                                Toast.makeText(
+                                                                        RegistrationActivity.this,
+                                                                        "Registration Successful",
+                                                                        Toast.LENGTH_SHORT
+                                                                ).show();
+
+                                                                Intent intent = new Intent(
+                                                                        RegistrationActivity.this,
+                                                                        MainActivity.class
+                                                                );
+
+                                                                startActivity(intent);
+                                                                finish();
+
+                                                            })
+                                                            .addOnFailureListener(e -> {
+
+                                                                Toast.makeText(
+                                                                        RegistrationActivity.this,
+                                                                        "Failed to save user data: " + e.getMessage(),
+                                                                        Toast.LENGTH_LONG
+                                                                ).show();
+
+                                                            });
+
+                                                } else {
+
+                                                    Toast.makeText(
+                                                            RegistrationActivity.this,
+                                                            "Failed to save username: " + updateTask.getException().getMessage(),
+                                                            Toast.LENGTH_SHORT
+                                                    ).show();
+
                                                 }
                                             });
                                 }
+
                             } else {
                                 Toast.makeText(RegistrationActivity.this, "Registration Failed: " + task.getException().getMessage(), Toast.LENGTH_SHORT).show();
                             }

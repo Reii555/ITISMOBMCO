@@ -95,26 +95,46 @@
                 android:textColor="#D9E9F7"
                 android:textColorHint="#9AAABD"
                 android:textSize="15sp"
-                android:textStyle="bold"
                 android:fontFamily="@font/inter_variablefont_opsz_wght"
                 android:backgroundTint="#607D8B"
                 android:singleLine="true"
                 android:inputType="text" />
 
-            <Button
-                android:id="@+id/editUserBtn"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:backgroundTint="#34485C"
-                android:text="Edit"
-                android:textColor="#D9E9F7"
-                android:textSize="11sp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="20dp"/>
-
         </LinearLayout>
 
+    </LinearLayout>
+
+    <!-- Bio Card -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#172331"
+        android:padding="18dp"
+        android:layout_marginBottom="14dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="BIO"
+            android:textColor="#9AAABD"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+        <EditText
+            android:id="@+id/bioET"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="#607D8B"
+            android:hint="Tell us about yourself..."
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLines="4"
+            android:minLines="2"
+            android:textColor="#D9E9F7"
+            android:textColorHint="#9AAABD"
+            android:textSize="15sp"
+            android:fontFamily="@font/inter_variablefont_opsz_wght" />
     </LinearLayout>
 
     <!-- Profile Picture Card -->
@@ -185,5 +205,14 @@
         </LinearLayout>
 
     </LinearLayout>
+
+    <Button
+        android:id="@+id/saveProfileBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Save Changes"
+        android:textColor="#0F1720"
+        android:backgroundTint="#D9E9F7"
+        android:layout_marginTop="14dp"/>
 
 </LinearLayout>

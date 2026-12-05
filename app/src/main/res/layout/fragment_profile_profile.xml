@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -16,10 +17,9 @@
 
         <!-- PROFILE HEADER -->
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:layout_gravity="center"
             android:gravity="center_horizontal"
             android:layout_marginTop="24dp">
 
@@ -43,18 +43,148 @@
                 android:textStyle="bold"
                 android:fontFamily="@font/inter_variablefont_opsz_wght"/>
 
-            <Button
-                android:id="@+id/logoutBtn"
+            <TextView
+                android:id="@+id/tvProfileBio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginHorizontal="32dp"
+                android:gravity="center"
+                android:text="cool no doubt"
+                android:textColor="#9AAABD"
+                android:textSize="13sp"
+                android:fontFamily="@font/inter_variablefont_opsz_wght"
+                android:maxLines="3"
+                android:ellipsize="end"/>
+
+            <!-- PROFILE STATS -->
+            <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:backgroundTint="#7F3038"
-                android:text="Logout"
-                android:textColor="#FFE4E6"
-                android:textSize="12sp"
-                android:paddingHorizontal="20dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:layout_marginTop="12dp" />
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:layout_marginTop="16dp">
+
+                <!-- REVIEWS -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:layout_marginHorizontal="18dp">
+
+                    <TextView
+                        android:id="@+id/numReviewsTV"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="12"
+                        android:textColor="#D9E9F7"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Reviews"
+                        android:textColor="#9AAABD"
+                        android:textSize="13sp"
+                        android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+                </LinearLayout>
+
+                <!-- FOLLOWERS -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:layout_marginHorizontal="18dp">
+
+                    <TextView
+                        android:id="@+id/numFollowersTV"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="47"
+                        android:textColor="#D9E9F7"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Followers"
+                        android:textColor="#9AAABD"
+                        android:textSize="13sp"
+                        android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+                </LinearLayout>
+
+                <!-- FOLLOWING -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:layout_marginHorizontal="18dp">
+
+                    <TextView
+                        android:id="@+id/numFollowingTV"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="35"
+                        android:textColor="#D9E9F7"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Following"
+                        android:textColor="#9AAABD"
+                        android:textSize="13sp"
+                        android:fontFamily="@font/inter_variablefont_opsz_wght"/>
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- PROFILE BUTTONS -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:layout_marginTop="16dp">
+
+                <Button
+                    android:id="@+id/editBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:backgroundTint="#3D4752"
+                    android:text="Edit Profile"
+                    android:textColor="#FFE4E6"
+                    android:textSize="12sp"
+                    android:paddingHorizontal="20dp"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:layout_marginEnd="12dp"/>
+
+                <Button
+                    android:id="@+id/logoutBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:backgroundTint="#7F3038"
+                    android:text="Logout"
+                    android:textColor="#FFE4E6"
+                    android:textSize="12sp"
+                    android:paddingHorizontal="20dp"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"/>
+
+            </LinearLayout>
 
         </LinearLayout>
 
@@ -64,7 +194,7 @@
             android:background="#2B3A4A"
             android:layout_marginVertical="24dp" />
 
-        <!-- RECENT ACTIVITY SECTION -->
+        <!-- RECENT ACTIVITY -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -85,10 +215,19 @@
                 android:id="@+id/recentActivityRecyclerView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false"
+                android:padding="8dp"
+                android:clipToPadding="false"
                 app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                app:spanCount="4" />
+                app:spanCount="4"/>
 
         </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#2B3A4A"
+            android:layout_marginTop="18dp"/>
 
     </LinearLayout>
 
