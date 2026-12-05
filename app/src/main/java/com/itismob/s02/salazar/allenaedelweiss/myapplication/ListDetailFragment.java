@@ -127,12 +127,13 @@ public class ListDetailFragment extends Fragment {
         }
 
         View.OnClickListener openAuthorProfileListener = v -> {
+            String authorUsername = (currentList != null) ? currentList.getUsername() : null;
             if (getActivity() instanceof HomeActivity) {
-                ((HomeActivity) getActivity()).navigateFragment(new OtherUserProfileFragment(), true);
+                ((HomeActivity) getActivity()).navigateFragment(OtherUserProfileFragment.newInstance(authorUsername), true);
             } else if (getParentFragmentManager() != null) {
                 getParentFragmentManager()
                         .beginTransaction()
-                        .replace(R.id.homeFragment, new OtherUserProfileFragment())
+                        .replace(R.id.homeFragment, OtherUserProfileFragment.newInstance(authorUsername))
                         .addToBackStack(null)
                         .commit();
             }

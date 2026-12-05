@@ -14,8 +14,11 @@ import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -557,11 +560,60 @@ public class BookRepository {
 
     // 11. USER READ PROGRESS ("Continue Reading")
     public void getUserReadProgress(String userId, ResultCallback<List<ReadProgress>> callback) {
-        firestore.collection("readProgress")
-                .whereEqualTo("userId", userId)
-                .get()
-                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(ReadProgress.class)))
-                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+        if (userId == null || userId.trim().isEmpty()) {
+            callback.onSuccess(Collections.emptyList());
+            return;
+        }
+
+        String cleanId = userId.trim().replace("@", "");
+
+        getUserReviews(cleanId, new ResultCallback<List<BookReview>>() {
+            @Override
+            public void onSuccess(List<BookReview> reviews) {
+                Set<String> userIdsToQuery = new HashSet<>();
+                userIdsToQuery.add(cleanId);
+                for (BookReview br : reviews) {
+                    if (br.userId != null) userIdsToQuery.add(br.userId);
+                }
+
+                Map<String, ReadProgress> progressMap = new LinkedHashMap<>();
+                final int[] pendingQueries = {userIdsToQuery.size()};
+
+                for (String uid : userIdsToQuery) {
+                    firestore.collection("readProgress")
+                            .whereEqualTo("userId", uid)
+                            .get()
+                            .addOnSuccessListener(snap -> {
+                                for (DocumentSnapshot doc : snap.getDocuments()) {
+                                    ReadProgress p = doc.toObject(ReadProgress.class);
+                                    if (p != null) {
+                                        String id = p.readingId != null ? p.readingId : doc.getId();
+                                        progressMap.put(id, p);
+                                    }
+                                }
+                                pendingQueries[0]--;
+                                if (pendingQueries[0] <= 0) {
+                                    callback.onSuccess(new ArrayList<>(progressMap.values()));
+                                }
+                            })
+                            .addOnFailureListener(e -> {
+                                pendingQueries[0]--;
+                                if (pendingQueries[0] <= 0) {
+                                    callback.onSuccess(new ArrayList<>(progressMap.values()));
+                                }
+                            });
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                firestore.collection("readProgress")
+                        .whereEqualTo("userId", cleanId)
+                        .get()
+                        .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(ReadProgress.class)))
+                        .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+            }
+        });
     }
 
     // 12. FEATURED BOOKS FROM OPEN LIBRARY (uses 30-day OkHttp disk caching)
@@ -620,27 +672,50 @@ public class BookRepository {
 
     // 14. GET REVIEWS BY SPECIFIC USER
     public void getUserReviews(String userId, ResultCallback<List<BookReview>> callback) {
+        if (userId == null || userId.trim().isEmpty()) {
+            callback.onSuccess(Collections.emptyList());
+            return;
+        }
+
+        String cleanId = userId.trim().replace("@", "");
+
         firestore.collection("reviews")
-                .whereEqualTo("userId", userId)
+                .whereEqualTo("userId", cleanId)
                 .get()
-                .addOnSuccessListener(snap -> {
-                    List<BookReview> reviews = new ArrayList<>();
-
-                    for (DocumentSnapshot document : snap.getDocuments()) {
+                .addOnSuccessListener(snap1 -> {
+                    Map<String, BookReview> reviewMap = new LinkedHashMap<>();
+                    for (DocumentSnapshot document : snap1.getDocuments()) {
                         BookReview review = document.toObject(BookReview.class);
-
                         if (review != null) {
                             review.reviewId = document.getId();
-                            reviews.add(review);
+                            reviewMap.put(review.reviewId, review);
                         }
                     }
 
-                    Collections.sort(reviews, (r1, r2) -> {
-                        if (r1.dateReviewed == null || r2.dateReviewed == null) return 0;
-                        return r2.dateReviewed.compareTo(r1.dateReviewed);
-                    });
+                    firestore.collection("reviews")
+                            .whereEqualTo("username", cleanId)
+                            .get()
+                            .addOnSuccessListener(snap2 -> {
+                                for (DocumentSnapshot document : snap2.getDocuments()) {
+                                    BookReview review = document.toObject(BookReview.class);
+                                    if (review != null) {
+                                        review.reviewId = document.getId();
+                                        reviewMap.put(review.reviewId, review);
+                                    }
+                                }
 
-                    callback.onSuccess(reviews);
+                                List<BookReview> reviews = new ArrayList<>(reviewMap.values());
+                                Collections.sort(reviews, (r1, r2) -> {
+                                    if (r1.dateReviewed == null || r2.dateReviewed == null) return 0;
+                                    return r2.dateReviewed.compareTo(r1.dateReviewed);
+                                });
+
+                                callback.onSuccess(reviews);
+                            })
+                            .addOnFailureListener(e -> {
+                                List<BookReview> reviews = new ArrayList<>(reviewMap.values());
+                                callback.onSuccess(reviews);
+                            });
                 })
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }

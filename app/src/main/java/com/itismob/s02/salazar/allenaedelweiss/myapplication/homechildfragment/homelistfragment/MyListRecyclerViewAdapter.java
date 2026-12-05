@@ -68,13 +68,14 @@ public class MyListRecyclerViewAdapter extends RecyclerView.Adapter<MyListRecycl
         }
 
         View.OnClickListener openProfileListener = v -> {
+            String authorUsername = (userList != null) ? userList.getCredit() : null;
             if (v.getContext() instanceof HomeActivity) {
-                ((HomeActivity) v.getContext()).navigateFragment(new OtherUserProfileFragment(), true);
+                ((HomeActivity) v.getContext()).navigateFragment(OtherUserProfileFragment.newInstance(authorUsername), true);
             } else if (v.getContext() instanceof AppCompatActivity) {
                 AppCompatActivity activity = (AppCompatActivity) v.getContext();
                 activity.getSupportFragmentManager()
                         .beginTransaction()
-                        .replace(R.id.homeFragment, new OtherUserProfileFragment())
+                        .replace(R.id.homeFragment, OtherUserProfileFragment.newInstance(authorUsername))
                         .addToBackStack(null)
                         .commit();
             }
