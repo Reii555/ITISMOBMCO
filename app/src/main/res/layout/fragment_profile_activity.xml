@@ -25,11 +25,12 @@
             android:layout_marginHorizontal="28dp"
             android:layout_marginVertical="4dp"/>
 
-        <!-- continue reading -->
+        <!-- Continue Reading -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/continueReadingActivityRecyclerView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:nestedScrollingEnabled="false"
             android:padding="8dp"
             android:clipToPadding="false"
             android:layout_marginHorizontal="18dp"/>
@@ -59,7 +60,7 @@
             android:nestedScrollingEnabled="false"
             android:padding="8dp"
             android:clipToPadding="false"
-            android:layout_marginHorizontal="24dp" />
+            android:layout_marginHorizontal="24dp"/>
 
     </LinearLayout>
 </ScrollView>
