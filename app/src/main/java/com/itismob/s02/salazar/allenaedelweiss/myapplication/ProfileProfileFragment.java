@@ -270,8 +270,6 @@ public class ProfileProfileFragment extends Fragment {
                 });
     }
 
-
-
     private void loadReviewCount() {
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
 
@@ -306,9 +304,60 @@ public class ProfileProfileFragment extends Fragment {
                 });
     }
 
+
+    private void loadFollowCounts() {
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (currentUser == null) {
+            return;
+        }
+
+        String userId = currentUser.getUid();
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+
+        // FOLLOWING
+        db.collection("following")
+                .document(userId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    if (!isAdded() || getView() == null) return;
+
+                    int followingCount = 0;
+
+                    if (snapshot.exists()) {
+                        Object data = snapshot.get("following");
+
+                        if (data instanceof List<?>) {
+                            followingCount = ((List<?>) data).size();
+                        }
+                    }
+
+                    TextView followingTV = requireView()
+                            .findViewById(R.id.numFollowingTV);
+
+                    followingTV.setText(String.valueOf(followingCount));
+                });
+
+        // FOLLOWERS
+        db.collection("following")
+                .whereArrayContains("following", userId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    if (!isAdded() || getView() == null) return;
+
+                    int followersCount = snapshot.size();
+
+                    TextView followersTV = requireView()
+                            .findViewById(R.id.numFollowersTV);
+
+                    followersTV.setText(String.valueOf(followersCount));
+                });
+    }
+
     @Override
     public void onResume() {
         super.onResume();
         loadReviewCount();
+        loadFollowCounts();
     }
 }
