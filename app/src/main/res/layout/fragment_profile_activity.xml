@@ -57,7 +57,8 @@
             android:id="@+id/recentReviewsActivityRecyclerView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:nestedScrollingEnabled="false"
+            android:nestedScrollingEnabled="true"
+            android:overScrollMode="never"
             android:padding="8dp"
             android:clipToPadding="false"
             android:layout_marginHorizontal="24dp"/>

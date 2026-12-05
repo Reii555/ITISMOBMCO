@@ -109,8 +109,10 @@ public class ProfileActivityFragment extends Fragment {
 
         // RECENT REVIEWS
         if (recentReviewsRv != null) {
-            recentReviewsRv.setNestedScrollingEnabled(false);
-            recentReviewsRv.setLayoutManager(new LinearLayoutManager(requireContext()));
+            recentReviewsRv.setNestedScrollingEnabled(true);
+            recentReviewsRv.setLayoutManager(
+                    new LinearLayoutManager(requireContext())
+            );
 
             bookRepository.getUserReviews(currentUser.getUid(), new BookRepository.ResultCallback<List<BookReview>>() {
                 @Override
@@ -137,7 +139,10 @@ public class ProfileActivityFragment extends Fragment {
                             reviews.add(r);
                         }
                     }
-                    recentReviewsRv.setAdapter(new ReviewAdapter(reviews, ProfileActivityFragment.this::openReviewDetail));
+                    recentReviewsRv.setAdapter(
+                            new ReviewAdapter(reviews, ProfileActivityFragment.this::openReviewDetail)
+                    );
+
                 }
 
                 @Override
