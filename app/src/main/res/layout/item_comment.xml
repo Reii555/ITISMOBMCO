@@ -39,18 +39,6 @@
                 android:textColor="@color/white"
                 tools:text="\@deartheodosia" />
 
-            <RatingBar
-                android:id="@+id/commentRating"
-                style="?android:attr/ratingBarStyleSmall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:isIndicator="true"
-                android:numStars="5"
-                android:progressTint="#FFD700"
-                android:rating="4.5"
-                android:stepSize="0.5" />
-
         </LinearLayout>
 
         <TextView

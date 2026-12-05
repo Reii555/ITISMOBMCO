@@ -59,16 +59,18 @@ public class ReviewFragment extends Fragment {
         public String username;
         public float rating;
         public String comment;
-        public String likeCount;
+        public int likesCount;
+        public boolean isLiked;
         public int avatarRes;
 
-        public CommentItem(String commentId, String userId, String username, float rating, String comment, String likeCount, int avatarRes) {
+        public CommentItem(String commentId, String userId, String username, float rating, String comment, int likesCount, boolean isLiked, int avatarRes) {
             this.commentId = commentId;
             this.userId = userId;
             this.username = username;
             this.rating = rating;
             this.comment = comment;
-            this.likeCount = likeCount;
+            this.likesCount = likesCount;
+            this.isLiked = isLiked;
             this.avatarRes = avatarRes;
         }
     }
@@ -412,6 +414,10 @@ public class ReviewFragment extends Fragment {
     }
 
     private void loadComments(String reviewId) {
+        if (reviewId == null || reviewId.isEmpty()) return;
+
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        String currentUserId = currentUser != null ? currentUser.getUid() : "anonymous_user";
 
         bookRepository.getCommentsForReview(
                 reviewId,
@@ -421,53 +427,84 @@ public class ReviewFragment extends Fragment {
                     public void onSuccess(List<CommentReview> comments) {
                         if (!isAdded()) return;
 
-                        List<CommentItem> commentItems = new ArrayList<>();
+                        bookRepository.getLikedCommentIds(currentUserId, new BookRepository.ResultCallback<List<String>>() {
+                            @Override
+                            public void onSuccess(List<String> likedCommentIds) {
+                                if (!isAdded()) return;
 
-                        if (comments != null) {
-                            for (CommentReview comment : comments) {
+                                List<CommentItem> commentItems = new ArrayList<>();
+                                if (comments != null) {
+                                    for (CommentReview comment : comments) {
+                                        String username = comment.username != null ? comment.username : "User";
+                                        String commentText = comment.commentTxt != null ? comment.commentTxt : "";
+                                        boolean isLiked = likedCommentIds != null && comment.commentId != null && likedCommentIds.contains(comment.commentId);
 
-                                String username = comment.username != null
-                                        ? comment.username
-                                        : "User";
+                                        commentItems.add(new CommentItem(
+                                                comment.commentId,
+                                                comment.userId,
+                                                username,
+                                                0f,
+                                                commentText,
+                                                comment.noLikes,
+                                                isLiked,
+                                                R.drawable.otherpfp
+                                        ));
+                                    }
+                                }
 
-                                String commentText = comment.commentTxt != null
-                                        ? comment.commentTxt
-                                        : "";
+                                if (commentsRv != null) {
+                                    commentsRv.setAdapter(new CommentAdapter(
+                                            commentItems,
+                                            currentUserId,
+                                            reviewId
+                                    ));
+                                }
 
-                                String likes = String.format(
-                                        Locale.getDefault(),
-                                        "%,d likes",
-                                        comment.noLikes
-                                );
-
-                                commentItems.add(new CommentItem(
-                                        comment.commentId,
-                                        comment.userId,
-                                        username,
-                                        0f,
-                                        commentText,
-                                        likes,
-                                        R.drawable.otherpfp
-                                ));
+                                if (noCommentsTv != null) {
+                                    noCommentsTv.setVisibility(
+                                            commentItems.isEmpty() ? View.VISIBLE : View.GONE
+                                    );
+                                }
                             }
-                        }
 
-                        if (commentsRv != null) {
-                            FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
-                            String currentUserId = currentUser != null ? currentUser.getUid() : null;
+                            @Override
+                            public void onError(String message) {
+                                if (!isAdded()) return;
 
-                            commentsRv.setAdapter(new CommentAdapter(
-                                    commentItems,
-                                    currentUserId,
-                                    reviewId
-                            ));
-                        }
+                                List<CommentItem> commentItems = new ArrayList<>();
+                                if (comments != null) {
+                                    for (CommentReview comment : comments) {
+                                        String username = comment.username != null ? comment.username : "User";
+                                        String commentText = comment.commentTxt != null ? comment.commentTxt : "";
 
-                        if (noCommentsTv != null) {
-                            noCommentsTv.setVisibility(
-                                    commentItems.isEmpty() ? View.VISIBLE : View.GONE
-                            );
-                        }
+                                        commentItems.add(new CommentItem(
+                                                comment.commentId,
+                                                comment.userId,
+                                                username,
+                                                0f,
+                                                commentText,
+                                                comment.noLikes,
+                                                false,
+                                                R.drawable.otherpfp
+                                        ));
+                                    }
+                                }
+
+                                if (commentsRv != null) {
+                                    commentsRv.setAdapter(new CommentAdapter(
+                                            commentItems,
+                                            currentUserId,
+                                            reviewId
+                                    ));
+                                }
+
+                                if (noCommentsTv != null) {
+                                    noCommentsTv.setVisibility(
+                                            commentItems.isEmpty() ? View.VISIBLE : View.GONE
+                                    );
+                                }
+                            }
+                        });
                     }
 
                     @Override
@@ -615,7 +652,7 @@ public class ReviewFragment extends Fragment {
                 username = v.findViewById(R.id.commentUsernameTv);
                 comment = v.findViewById(R.id.commentReviewTv);
                 likeCount = v.findViewById(R.id.likeCountCommentTv);
-                rating = v.findViewById(R.id.commentRating);
+                //rating = v.findViewById(R.id.commentRating);
                 avatar = v.findViewById(R.id.commentUserAvatarIv);
                 likeBtn = v.findViewById(R.id.likeBtnCommentIv);
                 optionsBtn = v.findViewById(R.id.commentOptionsBtn);
@@ -634,7 +671,9 @@ public class ReviewFragment extends Fragment {
             CommentItem item = items.get(pos);
             if (h.username != null) h.username.setText(item.username);
             if (h.comment != null) h.comment.setText(item.comment);
-            if (h.likeCount != null) h.likeCount.setText(item.likeCount);
+            if (h.likeCount != null) {
+                h.likeCount.setText(String.format(Locale.getDefault(), "%,d likes", item.likesCount));
+            }
             if (h.rating != null) h.rating.setRating(item.rating);
             if (h.avatar != null && item.avatarRes != 0) h.avatar.setImageResource(item.avatarRes);
 
@@ -670,16 +709,48 @@ public class ReviewFragment extends Fragment {
             }
 
             if (h.likeBtn != null) {
-                // Restore visual state from the item so recycled views dzont show stale icons
-                boolean liked = Boolean.TRUE.equals(h.likeBtn.getTag());
-                h.likeBtn.setImageResource(liked ? R.drawable.ic_heart : R.drawable.ic_heart_not);
+                h.likeBtn.setImageResource(item.isLiked ? R.drawable.ic_heart : R.drawable.ic_heart_not);
 
                 h.likeBtn.setOnClickListener(v -> {
-                    boolean nowLiked = !Boolean.TRUE.equals(v.getTag());
-                    v.setTag(nowLiked);
+                    if (currentUserId == null || currentUserId.isEmpty() || currentUserId.equals("anonymous_user")) {
+                        Toast.makeText(v.getContext(), "Please sign in to like comments", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
 
-                    // Swap the drawable
+                    boolean nowLiked = !item.isLiked;
+                    item.isLiked = nowLiked;
+                    if (nowLiked) {
+                        item.likesCount++;
+                    } else {
+                        item.likesCount = Math.max(0, item.likesCount - 1);
+                    }
+
+                    // Immediately update local UI
                     h.likeBtn.setImageResource(nowLiked ? R.drawable.ic_heart : R.drawable.ic_heart_not);
+                    if (h.likeCount != null) {
+                        h.likeCount.setText(String.format(Locale.getDefault(), "%,d likes", item.likesCount));
+                    }
+
+                    // Save toggle in Firestore
+                    bookRepository.toggleCommentLike(currentUserId, item.commentId, nowLiked, new BookRepository.ResultCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void data) {}
+
+                        @Override
+                        public void onError(String message) {
+                            // Revert local state on error
+                            item.isLiked = !nowLiked;
+                            if (item.isLiked) {
+                                item.likesCount++;
+                            } else {
+                                item.likesCount = Math.max(0, item.likesCount - 1);
+                            }
+                            int adapterPos = h.getBindingAdapterPosition();
+                            if (adapterPos != RecyclerView.NO_POSITION) {
+                                notifyItemChanged(adapterPos);
+                            }
+                        }
+                    });
                 });
             }
         }

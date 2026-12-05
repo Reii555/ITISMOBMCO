@@ -448,6 +448,28 @@ public class BookRepository {
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
+    public void getLikedCommentIds(String userId, ResultCallback<List<String>> callback) {
+        if (userId == null || userId.isEmpty()) {
+            callback.onSuccess(Collections.emptyList());
+            return;
+        }
+
+        firestore.collection("likedComments")
+                .whereEqualTo("userId", userId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    List<String> commentIds = new ArrayList<>();
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        String commentId = doc.getString("commentId");
+                        if (commentId != null) {
+                            commentIds.add(commentId);
+                        }
+                    }
+                    callback.onSuccess(commentIds);
+                })
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
     // 8. CUSTOM LISTS
     public void saveBookList(BookList list, ResultCallback<BookList> callback) {
         DocumentReference ref = (list.listId == null || list.listId.isEmpty())

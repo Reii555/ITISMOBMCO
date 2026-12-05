@@ -323,7 +323,7 @@ public class OtherUserProfileFragment extends Fragment {
                 username = v.findViewById(R.id.commentUsernameTv);
                 review = v.findViewById(R.id.commentReviewTv);
                 likeCount = v.findViewById(R.id.likeCountCommentTv);
-                rating = v.findViewById(R.id.commentRating);
+
             }
         }
 
