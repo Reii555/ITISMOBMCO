@@ -139,6 +139,7 @@ public class OtherUserProfileFragment extends Fragment {
         bookRepository.getUserReadProgress(targetUserId, new BookRepository.ResultCallback<List<ReadProgress>>() {
             @Override
             public void onSuccess(List<ReadProgress> data) {
+                if (!isAdded() || data == null) return;
                 recentBooks.clear();
                 recentBooks.addAll(data);
                 activityAdapter.notifyDataSetChanged();
@@ -154,6 +155,7 @@ public class OtherUserProfileFragment extends Fragment {
         bookRepository.getUserReviews(targetUserId, new BookRepository.ResultCallback<List<BookReview>>() {
             @Override
             public void onSuccess(List<BookReview> data) {
+                if (!isAdded() || data == null) return;
                 recentReviews.clear();
                 for (BookReview dbReview : data) {
                     if (dbReview.username != null && !dbReview.username.isEmpty()) {
@@ -179,6 +181,7 @@ public class OtherUserProfileFragment extends Fragment {
 
             @Override
             public void onError(String message) {
+                if (!isAdded() || getContext() == null) return;
                 if (getContext() != null) Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
             }
         });
@@ -315,7 +318,6 @@ public class OtherUserProfileFragment extends Fragment {
 
         static class VH extends RecyclerView.ViewHolder {
             TextView username, review, likeCount;
-            RatingBar rating;
             ImageView cover; // added to show review cover
 
             VH(@NonNull View v) {
@@ -340,7 +342,6 @@ public class OtherUserProfileFragment extends Fragment {
             h.username.setText("@" + item.getFriendName());
             h.review.setText(item.getContent());
             h.likeCount.setText(String.format("%,d likes", item.getLikes()));
-            h.rating.setRating(item.getRating());
 
             h.itemView.setOnClickListener(v -> {
                 if (listener != null) listener.onItemClick(item);
