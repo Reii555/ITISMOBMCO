@@ -364,7 +364,7 @@ public class ReviewFragment extends Fragment {
                 }
             });
         }
-
+        // DEBUGGING
         // Like / Unlike review toggle
         String title = getArguments() != null ? getArguments().getString("book_title", "review") : "review";
         String reviewId = (getArguments() != null && getArguments().getString("review_id") != null)
