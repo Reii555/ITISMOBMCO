@@ -15,6 +15,8 @@ public class SearchResponse {
     public static class BookSearchDoc {
         public String key;
         public String title;
+        @SerializedName("subject")
+        public List<String> subject;
 
         @SerializedName("author_name")
         public List<String> authorNames;
@@ -24,6 +26,21 @@ public class SearchResponse {
 
         @SerializedName("first_publish_year")
         public Integer firstPublishYear;
+
+        @SerializedName("ratings_average")
+        public Float ratingsAverage;
+
+        @SerializedName("ratings_count")
+        public Integer ratingsCount;
+
+        @SerializedName("want_to_read_count")
+        public Integer wantToReadCount;
+
+        @SerializedName("currently_reading_count")
+        public Integer currentlyReadingCount;
+
+        @SerializedName("already_read_count")
+        public Integer alreadyReadCount;
 
         public String getWorkId() {
             return key != null ? key.replace("/works/", "") : "";
@@ -38,6 +55,24 @@ public class SearchResponse {
         public String buildCoverUrl(String size) {
             if (coverId == null) return null;
             return "https://covers.openlibrary.org/b/id/" + coverId + "-" + size + ".jpg?default=false";
+        }
+
+        public String getPrimaryGenre() {
+            return (subject != null && !subject.isEmpty())
+                    ? subject.get(0)
+                    : "Unknown";
+        }
+
+        public float getRating() {
+            return ratingsAverage != null ? ratingsAverage : 0f;
+        }
+
+        public int getPopularity() {
+            int wantToRead = wantToReadCount != null ? wantToReadCount : 0;
+            int currentlyReading = currentlyReadingCount != null ? currentlyReadingCount : 0;
+            int alreadyRead = alreadyReadCount != null ? alreadyReadCount : 0;
+
+            return wantToRead + currentlyReading + alreadyRead;
         }
     }
 }

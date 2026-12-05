@@ -129,6 +129,7 @@ public class HomeReviewFragment extends Fragment {
                 SimpleDateFormat sdf = new SimpleDateFormat("MMMM d, yyyy", Locale.US);
                 List<Review> convertedList = new ArrayList<>();
                 Map<Review, String> reviewAuthorIds = new HashMap<>();
+                Map<String, String> uidToUsername = new HashMap<>(); // <-- 1. Create map linking UID -> lowercase username
 
                 for (BookReview br : firestoreReviews) {
                     String dateStr = br.dateReviewed != null
@@ -149,8 +150,13 @@ public class HomeReviewFragment extends Fragment {
                     );
                     r.setReviewId(br.reviewId);
                     convertedList.add(r);
+
                     if (br.userId != null) {
                         reviewAuthorIds.put(r, br.userId);
+                        // <-- 2. Record this review author's UID and lowercase username
+                        if (br.username != null && !br.username.isEmpty()) {
+                            uidToUsername.put(br.userId, br.username.trim().replace("@", "").toLowerCase(Locale.ROOT));
+                        }
                     }
                 }
 
@@ -178,7 +184,8 @@ public class HomeReviewFragment extends Fragment {
                     myUsername = currentUser.getEmail().split("@")[0];
                 }
 
-                bookRepository.getMutualFriends(currentUser.getUid(), myUsername, new BookRepository.ResultCallback<Set<String>>() {
+                // <-- 3. Pass uidToUsername as the 3rd argument
+                bookRepository.getMutualFriends(currentUser.getUid(), myUsername, uidToUsername, new BookRepository.ResultCallback<Set<String>>() {
                     @Override
                     public void onSuccess(Set<String> mutualFriends) {
                         if (!isAdded()) return;
@@ -186,9 +193,12 @@ public class HomeReviewFragment extends Fragment {
                         if (mutualFriends != null && !mutualFriends.isEmpty()) {
                             for (Review r : convertedList) {
                                 String authorUid = reviewAuthorIds.get(r);
-                                String authorName = r.getFriendName() != null ? r.getFriendName().replace("@", "") : "";
+                                // <-- 4. Lowercase authorName so it matches mutualFriends
+                                String authorName = r.getFriendName() != null
+                                        ? r.getFriendName().trim().replace("@", "").toLowerCase(Locale.ROOT)
+                                        : "";
                                 if ((authorUid != null && mutualFriends.contains(authorUid))
-                                        || mutualFriends.contains(authorName)) {
+                                        || (!authorName.isEmpty() && mutualFriends.contains(authorName))) {
                                     friendsReviews.add(r);
                                 }
                             }
