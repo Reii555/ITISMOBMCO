@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.MenuItem;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -14,6 +15,8 @@ import android.widget.RatingBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.EditText;
+import android.widget.PopupMenu;
+import android.app.AlertDialog;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -51,13 +54,17 @@ public class ReviewFragment extends Fragment {
     private int likeCount = 142;
 
     public static class CommentItem {
+        public String commentId;
+        public String userId;
         public String username;
         public float rating;
         public String comment;
         public String likeCount;
         public int avatarRes;
 
-        public CommentItem(String username, float rating, String comment, String likeCount, int avatarRes) {
+        public CommentItem(String commentId, String userId, String username, float rating, String comment, String likeCount, int avatarRes) {
+            this.commentId = commentId;
+            this.userId = userId;
             this.username = username;
             this.rating = rating;
             this.comment = comment;
@@ -433,6 +440,8 @@ public class ReviewFragment extends Fragment {
                                 );
 
                                 commentItems.add(new CommentItem(
+                                        comment.commentId,
+                                        comment.userId,
                                         username,
                                         0f,
                                         commentText,
@@ -443,7 +452,14 @@ public class ReviewFragment extends Fragment {
                         }
 
                         if (commentsRv != null) {
-                            commentsRv.setAdapter(new CommentAdapter(commentItems));
+                            FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+                            String currentUserId = currentUser != null ? currentUser.getUid() : null;
+
+                            commentsRv.setAdapter(new CommentAdapter(
+                                    commentItems,
+                                    currentUserId,
+                                    reviewId
+                            ));
                         }
 
                         if (noCommentsTv != null) {
@@ -491,11 +507,99 @@ public class ReviewFragment extends Fragment {
         });
     }
 
+    private void showEditCommentDialog(CommentItem item) {
+        EditText editText = new EditText(requireContext());
+        editText.setText(item.comment);
+        editText.setSelection(editText.getText().length());
+        editText.setPadding(40, 24, 40, 24);
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Edit Comment")
+                .setView(editText)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String updatedText = editText.getText().toString().trim();
+
+                    if (updatedText.isEmpty()) {
+                        Toast.makeText(requireContext(),
+                                "Comment cannot be empty",
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    bookRepository.updateComment(
+                            item.commentId,
+                            updatedText,
+                            new BookRepository.ResultCallback<Void>() {
+                                @Override
+                                public void onSuccess(Void data) {
+                                    if (!isAdded()) return;
+
+                                    loadComments(getArguments().getString("review_id"));
+
+                                    Toast.makeText(requireContext(),
+                                            "Comment updated!",
+                                            Toast.LENGTH_SHORT).show();
+                                }
+
+                                @Override
+                                public void onError(String message) {
+                                    if (!isAdded()) return;
+
+                                    Toast.makeText(requireContext(),
+                                            "Failed to update comment: " + message,
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                            }
+                    );
+                })
+                .show();
+    }
+
+    private void showDeleteCommentDialog(CommentItem item) {
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Delete Comment")
+                .setMessage("Are you sure you want to delete this comment?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> {
+
+                    bookRepository.deleteComment(
+                            item.commentId,
+                            new BookRepository.ResultCallback<Void>() {
+                                @Override
+                                public void onSuccess(Void data) {
+                                    if (!isAdded()) return;
+
+                                    loadComments(getArguments().getString("review_id"));
+
+                                    Toast.makeText(requireContext(),
+                                            "Comment deleted!",
+                                            Toast.LENGTH_SHORT).show();
+                                }
+
+                                @Override
+                                public void onError(String message) {
+                                    if (!isAdded()) return;
+
+                                    Toast.makeText(requireContext(),
+                                            "Failed to delete comment: " + message,
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                            }
+                    );
+                })
+                .show();
+    }
+
     public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.VH> {
         private final List<CommentItem> items;
+        private final String currentUserId;
+        private final String reviewId;
 
-        CommentAdapter(List<CommentItem> items) {
+        CommentAdapter(List<CommentItem> items, String currentUserId, String reviewId) {
             this.items = items;
+            this.currentUserId = currentUserId;
+            this.reviewId = reviewId;
         }
 
         public class VH extends RecyclerView.ViewHolder {
@@ -503,6 +607,7 @@ public class ReviewFragment extends Fragment {
             RatingBar rating;
             ImageView avatar;
             ImageView likeBtn;
+            ImageButton optionsBtn;
 
             VH(@NonNull View v) {
                 super(v);
@@ -512,6 +617,7 @@ public class ReviewFragment extends Fragment {
                 rating = v.findViewById(R.id.commentRating);
                 avatar = v.findViewById(R.id.commentUserAvatarIv);
                 likeBtn = v.findViewById(R.id.likeBtnCommentIv);
+                optionsBtn = v.findViewById(R.id.commentOptionsBtn);
             }
         }
 
@@ -530,6 +636,37 @@ public class ReviewFragment extends Fragment {
             if (h.likeCount != null) h.likeCount.setText(item.likeCount);
             if (h.rating != null) h.rating.setRating(item.rating);
             if (h.avatar != null && item.avatarRes != 0) h.avatar.setImageResource(item.avatarRes);
+
+            if (h.optionsBtn != null) {
+                boolean isOwner = currentUserId != null
+                        && currentUserId.equals(item.userId);
+
+                h.optionsBtn.setVisibility(isOwner ? View.VISIBLE : View.GONE);
+
+                h.optionsBtn.setOnClickListener(v -> {
+                    if (!isOwner) return;
+
+                    PopupMenu popupMenu = new PopupMenu(v.getContext(), h.optionsBtn);
+                    popupMenu.getMenu().add("Edit");
+                    popupMenu.getMenu().add("Delete");
+
+                    popupMenu.setOnMenuItemClickListener(menuItem -> {
+                        String action = menuItem.getTitle().toString();
+
+                        if (action.equals("Edit")) {
+                            showEditCommentDialog(item);
+                            return true;
+                        } else if (action.equals("Delete")) {
+                            showDeleteCommentDialog(item);
+                            return true;
+                        }
+
+                        return false;
+                    });
+
+                    popupMenu.show();
+                });
+            }
 
             if (h.likeBtn != null) {
                 // Restore visual state from the item so recycled views dzont show stale icons
