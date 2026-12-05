@@ -187,6 +187,20 @@ public class ReviewFragment extends Fragment {
         }
 
         bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
+        // Set up comments RecyclerView
+        if (commentsRv != null) {
+            commentsRv.setLayoutManager(new LinearLayoutManager(requireContext()));
+            commentsRv.setNestedScrollingEnabled(false);
+        }
+
+        // Load existing comments for this review
+        String initialReviewId = getArguments() != null
+                ? getArguments().getString("review_id")
+                : null;
+
+        if (initialReviewId != null && !initialReviewId.isEmpty()) {
+            loadComments(initialReviewId);
+        }
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
         String currentUserId = currentUser != null ? currentUser.getUid() : "anonymous_user";
         String targetUserId = (getArguments() != null && getArguments().getString("friend_name") != null)
@@ -274,9 +288,14 @@ public class ReviewFragment extends Fragment {
 
                                 commentInputEt.setText("");
 
-                                Toast.makeText(requireContext(),
+                                // Reload comments from Firestore
+                                loadComments(reviewId);
+
+                                Toast.makeText(
+                                        requireContext(),
                                         "Comment posted!",
-                                        Toast.LENGTH_SHORT).show();
+                                        Toast.LENGTH_SHORT
+                                ).show();
                             }
 
                             @Override
@@ -383,6 +402,70 @@ public class ReviewFragment extends Fragment {
                 }
             });
         }
+    }
+
+    private void loadComments(String reviewId) {
+
+        bookRepository.getCommentsForReview(
+                reviewId,
+                new BookRepository.ResultCallback<List<CommentReview>>() {
+
+                    @Override
+                    public void onSuccess(List<CommentReview> comments) {
+                        if (!isAdded()) return;
+
+                        List<CommentItem> commentItems = new ArrayList<>();
+
+                        if (comments != null) {
+                            for (CommentReview comment : comments) {
+
+                                String username = comment.username != null
+                                        ? comment.username
+                                        : "User";
+
+                                String commentText = comment.commentTxt != null
+                                        ? comment.commentTxt
+                                        : "";
+
+                                String likes = String.format(
+                                        Locale.getDefault(),
+                                        "%,d likes",
+                                        comment.noLikes
+                                );
+
+                                commentItems.add(new CommentItem(
+                                        username,
+                                        0f,
+                                        commentText,
+                                        likes,
+                                        R.drawable.otherpfp
+                                ));
+                            }
+                        }
+
+                        if (commentsRv != null) {
+                            commentsRv.setAdapter(new CommentAdapter(commentItems));
+                        }
+
+                        if (noCommentsTv != null) {
+                            noCommentsTv.setVisibility(
+                                    commentItems.isEmpty() ? View.VISIBLE : View.GONE
+                            );
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (!isAdded()) return;
+
+                        Toast.makeText(
+                                requireContext(),
+                                "Failed to load comments: " + message,
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+                }
+        );
     }
 
     private void loadMutualFriendLike(String currentUserId, String reviewId) {
