@@ -51,7 +51,7 @@ public class ReviewFragment extends Fragment {
 
     private boolean isFollowing = false;
     private boolean isLiked = false;
-    private int likeCount = 142;
+    private int likeCount = 0;
 
     public static class CommentItem {
         public String commentId;
@@ -137,7 +137,7 @@ public class ReviewFragment extends Fragment {
             String date = getArguments().getString("date");
             float rating = getArguments().getFloat("rating", 0f);
             String content = getArguments().getString("content");
-            int likes = getArguments().getInt("likes", 142);
+            int likes = getArguments().getInt("likes", 0);
             int coverRes = getArguments().getInt("book_cover_res", 0);
             String coverUrl = getArguments().getString("cover_url");
             if (coverUrl == null) coverUrl = getArguments().getString("coverUrl");
@@ -177,11 +177,15 @@ public class ReviewFragment extends Fragment {
             }
             if (date != null && reviewDateTv != null) reviewDateTv.setText("Read on " + date);
             if (content != null && reviewCommentTv != null) reviewCommentTv.setText(content);
-            if (likes > 0) {
+            likeCount = Math.max(0, likes);
+            if (likeCountTv != null) {
+                likeCountTv.setText(String.format(Locale.getDefault(), "%,d likes", likeCount));
+            }
+            /*if (likes > 0) {
                 likeCount = likes;
                 if (likeCountTv != null)
                     likeCountTv.setText(String.format(Locale.getDefault(), "%,d likes", likes));
-            }
+            }*/
             if (bookRatingBar != null) {
                 bookRatingBar.setRating(rating > 0 ? rating : 0f);
             }
