@@ -17,6 +17,9 @@ import android.widget.RatingBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -47,6 +50,9 @@ public class OtherUserProfileFragment extends Fragment {
     private BookRepository bookRepository;
     private String targetUserId;
     private TextView tvUsername;
+    private Button btnFollow;
+    private String currentUserId;
+    private boolean isFollowing;
 
     // executor for image loading
     private final ExecutorService executorService = Executors.newFixedThreadPool(4);
@@ -94,19 +100,22 @@ public class OtherUserProfileFragment extends Fragment {
             }
         });
 
-        // follow toggle
-        Button btnFollow = view.findViewById(R.id.btnFollow);
-        btnFollow.setOnClickListener(v -> {
-            if (btnFollow.getText().toString().equalsIgnoreCase("Follow")) {
-                btnFollow.setText("Following");
-                btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#5B7C99")));
-                Toast.makeText(getContext(), "You are now following this user", Toast.LENGTH_SHORT).show();
+        // follow button
+        btnFollow = view.findViewById(R.id.btnFollow);
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+
+        if(currentUser != null){
+            currentUserId = currentUser.getUid();
+
+            if(currentUserId.equals(targetUserId)){
+                btnFollow.setVisibility(View.GONE);
             } else {
-                btnFollow.setText("Follow");
-                btnFollow.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#243B53")));
-                Toast.makeText(getContext(), "Unfollowed", Toast.LENGTH_SHORT).show();
+                loadFollowStatus();
+                btnFollow.setOnClickListener(v -> toggleFollow());
             }
-        });
+        } else {
+            btnFollow.setVisibility(View.GONE);
+        }
 
         RecyclerView recentActivityRv = view.findViewById(R.id.recentActivityRecyclerView);
         recentActivityRv.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
@@ -351,6 +360,116 @@ public class OtherUserProfileFragment extends Fragment {
 
         @Override
         public int getItemCount() { return data.size(); }
+    }
+
+    // FOLLOW BUTTON
+    private void loadFollowStatus() {
+        bookRepository.isFollowingUser(
+                currentUserId,
+                targetUserId,
+                new BookRepository.ResultCallback<Boolean>() {
+                    @Override
+                    public void onSuccess(Boolean data) {
+                        if (!isAdded() || btnFollow == null) return;
+
+                        isFollowing = Boolean.TRUE.equals(data);
+                        updateFollowButton();
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (!isAdded()) return;
+
+                        Toast.makeText(requireContext(),
+                                message,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
+    }
+
+    private void toggleFollow() {
+        if (btnFollow == null || currentUserId == null || targetUserId == null) {
+            return;
+        }
+
+        btnFollow.setEnabled(false);
+
+        if (isFollowing) {
+            bookRepository.unfollowUser(
+                    currentUserId,
+                    targetUserId,
+                    new BookRepository.ResultCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void data) {
+                            if (!isAdded()) return;
+
+                            isFollowing = false;
+                            updateFollowButton();
+
+                            Toast.makeText(requireContext(),
+                                    "Unfollowed user",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            if (!isAdded()) return;
+
+                            btnFollow.setEnabled(true);
+                            Toast.makeText(requireContext(),
+                                    message,
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+            );
+        } else {
+            bookRepository.followUser(
+                    currentUserId,
+                    targetUserId,
+                    new BookRepository.ResultCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void data) {
+                            if (!isAdded()) return;
+
+                            isFollowing = true;
+                            updateFollowButton();
+
+                            Toast.makeText(requireContext(),
+                                    "You are now following this user",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            if (!isAdded()) return;
+
+                            btnFollow.setEnabled(true);
+                            Toast.makeText(requireContext(),
+                                    message,
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+            );
+        }
+    }
+
+    private void updateFollowButton() {
+        if (btnFollow == null) return;
+
+        if (isFollowing) {
+            btnFollow.setText("Following");
+            btnFollow.setBackgroundTintList(
+                    ColorStateList.valueOf(Color.parseColor("#1E2C3A"))
+            );
+        } else {
+            btnFollow.setText("Follow");
+            btnFollow.setBackgroundTintList(
+                    ColorStateList.valueOf(Color.parseColor("#2A3A4E"))
+            );
+        }
+
+        btnFollow.setEnabled(true);
     }
 
     public interface OnItemClickListener<T> {
