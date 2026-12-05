@@ -3,6 +3,7 @@ package com.itismob.s02.salazar.allenaedelweiss.myapplication.models;
 public class User {
 
     private String userId, username, email, bio, profilePictureUrl;
+    private int followersCount, followingCount;
 
     public User() {
     }
@@ -54,5 +55,21 @@ public class User {
 
     public void setProfilePictureUrl(String profilePictureUrl) {
         this.profilePictureUrl = profilePictureUrl;
+    }
+
+    public int getFollowersCount() {
+        return followersCount;
+    }
+
+    public void setFollowersCount(int followersCount) {
+        this.followersCount = followersCount;
+    }
+
+    public int getFollowingCount() {
+        return followingCount;
+    }
+
+    public void setFollowingCount(int followingCount) {
+        this.followingCount = followingCount;
     }
 }

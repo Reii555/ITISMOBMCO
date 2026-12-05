@@ -26,6 +26,8 @@ import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.ReadProgress;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QuerySnapshot;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,8 +63,9 @@ public class ProfileProfileFragment extends Fragment {
         Button editBtn = view.findViewById(R.id.editBtn);
         Button logoutBtn = view.findViewById(R.id.logoutBtn);
 
-        // Load username, bio, and profile picture from Firestore
+        // load details from Firestore
         loadUserProfile();
+        loadReviewCount();
 
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
         if (currentUser != null && tvUsername != null) {
@@ -180,6 +183,10 @@ public class ProfileProfileFragment extends Fragment {
         TextView tvBio = getView().findViewById(R.id.tvProfileBio);
         ImageView profileImage = getView().findViewById(R.id.profileImageIV);
 
+        TextView numReviewsTV = getView().findViewById(R.id.numReviewsTV);
+        TextView numFollowersTV = getView().findViewById(R.id.numFollowersTV);
+        TextView numFollowingTV = getView().findViewById(R.id.numFollowingTV);
+
         FirebaseFirestore.getInstance()
                 .collection("users")
                 .document(userId)
@@ -239,6 +246,18 @@ public class ProfileProfileFragment extends Fragment {
                         tvUsername.setText("@" + username);
                     }
 
+                    // Get followers and following counts
+                    Long followers = documentSnapshot.getLong("followersCount");
+                    Long following = documentSnapshot.getLong("followingCount");
+
+                    numFollowersTV.setText(
+                            String.valueOf(followers != null ? followers : 0)
+                    );
+
+                    numFollowingTV.setText(
+                            String.valueOf(following != null ? following : 0)
+                    );
+
                 })
                 .addOnFailureListener(e -> {
                     if (!isAdded()) return;
@@ -251,4 +270,45 @@ public class ProfileProfileFragment extends Fragment {
                 });
     }
 
+
+
+    private void loadReviewCount() {
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (currentUser == null) {
+            return;
+        }
+
+        String userId = currentUser.getUid();
+
+        FirebaseFirestore.getInstance()
+                .collection("reviews")
+                .whereEqualTo("userId", userId)
+                .get()
+                .addOnSuccessListener(querySnapshot -> {
+                    if (!isAdded()) return;
+
+                    TextView numReviewsTV = requireView()
+                            .findViewById(R.id.numReviewsTV);
+
+                    numReviewsTV.setText(
+                            String.valueOf(querySnapshot.size())
+                    );
+                })
+                .addOnFailureListener(e -> {
+                    if (!isAdded()) return;
+
+                    Toast.makeText(
+                            requireContext(),
+                            "Failed to load review count",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        loadReviewCount();
+    }
 }
