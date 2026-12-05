@@ -182,7 +182,7 @@ public class OtherUserProfileFragment extends Fragment {
             @Override
             public void onError(String message) {
                 if (!isAdded() || getContext() == null) return;
-                if (getContext() != null) Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -211,6 +211,7 @@ public class OtherUserProfileFragment extends Fragment {
             bundle.putFloat("rating", review.getRating());
             bundle.putInt("likes", review.getLikes());
             bundle.putString("coverUrl", review.getCoverUrl());
+            bundle.putString("review_id", review.getReviewId());
 
             ReviewFragment fragment = new ReviewFragment();
             fragment.setArguments(bundle);

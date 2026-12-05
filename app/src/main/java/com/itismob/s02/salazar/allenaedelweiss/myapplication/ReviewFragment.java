@@ -51,7 +51,7 @@ public class ReviewFragment extends Fragment {
 
     private boolean isFollowing = false;
     private boolean isLiked = false;
-    private int likeCount = 142;
+    private int likeCount = 0;
 
     public static class CommentItem {
         public String commentId;
@@ -137,7 +137,7 @@ public class ReviewFragment extends Fragment {
             String date = getArguments().getString("date");
             float rating = getArguments().getFloat("rating", 0f);
             String content = getArguments().getString("content");
-            int likes = getArguments().getInt("likes", 142);
+            int likes = getArguments().getInt("likes", 0);
             int coverRes = getArguments().getInt("book_cover_res", 0);
             String coverUrl = getArguments().getString("cover_url");
             if (coverUrl == null) coverUrl = getArguments().getString("coverUrl");
@@ -177,11 +177,15 @@ public class ReviewFragment extends Fragment {
             }
             if (date != null && reviewDateTv != null) reviewDateTv.setText("Read on " + date);
             if (content != null && reviewCommentTv != null) reviewCommentTv.setText(content);
-            if (likes > 0) {
+            likeCount = Math.max(0, likes);
+            if (likeCountTv != null) {
+                likeCountTv.setText(String.format(Locale.getDefault(), "%,d likes", likeCount));
+            }
+            /*if (likes > 0) {
                 likeCount = likes;
                 if (likeCountTv != null)
                     likeCountTv.setText(String.format(Locale.getDefault(), "%,d likes", likes));
-            }
+            }*/
             if (bookRatingBar != null) {
                 bookRatingBar.setRating(rating > 0 ? rating : 0f);
             }
@@ -364,7 +368,7 @@ public class ReviewFragment extends Fragment {
                 }
             });
         }
-        // DEBUGGING
+
         // Like / Unlike review toggle
         String title = getArguments() != null ? getArguments().getString("book_title", "review") : "review";
         String reviewId = (getArguments() != null && getArguments().getString("review_id") != null)
@@ -670,12 +674,22 @@ public class ReviewFragment extends Fragment {
         public void onBindViewHolder(@NonNull VH h, int pos) {
             CommentItem item = items.get(pos);
             if (h.username != null) h.username.setText(item.username);
+            if (h.username != null) {
+                h.username.setOnClickListener(v ->
+                        openCommenterProfile(item.userId)
+                );
+            }
             if (h.comment != null) h.comment.setText(item.comment);
             if (h.likeCount != null) {
                 h.likeCount.setText(String.format(Locale.getDefault(), "%,d likes", item.likesCount));
             }
             if (h.rating != null) h.rating.setRating(item.rating);
             if (h.avatar != null && item.avatarRes != 0) h.avatar.setImageResource(item.avatarRes);
+            if (h.avatar != null) {
+                h.avatar.setOnClickListener(v ->
+                        openCommenterProfile(item.userId)
+                );
+            }
 
             if (h.optionsBtn != null) {
                 boolean isOwner = currentUserId != null
@@ -752,6 +766,44 @@ public class ReviewFragment extends Fragment {
                         }
                     });
                 });
+            }
+        }
+
+        // Opens commenter's profile page by pressing commenter's PFP or username handle
+        private void openCommenterProfile(String userId) {
+            if (userId == null || userId.isEmpty()) {
+                Toast.makeText(requireContext(),
+                        "Unable to open this user's profile",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+
+            if (currentUser == null) {
+                return;
+            }
+
+            // Check if the clicked commenter is the logged-in user
+            if (currentUser.getUid().equals(userId)) {
+
+                // Navigate to your own profile
+                if (getActivity() instanceof HomeActivity) {
+                    ((HomeActivity) getActivity()).navigateFragment(
+                            new ProfileFragment(),
+                            true
+                    );
+                }
+
+            } else {
+
+                // Navigate to another user's profile
+                if (getActivity() instanceof HomeActivity) {
+                    ((HomeActivity) getActivity()).navigateFragment(
+                            OtherUserProfileFragment.newInstance(userId),
+                            true
+                    );
+                }
             }
         }
 
