@@ -6,6 +6,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.WriteBatch;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.R;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
@@ -313,15 +314,93 @@ public class BookRepository {
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
-    // DELETE COMMENT
+    // UPDATE COMMENT - only the owner can edit
+    public void updateComment(
+            String commentId,
+            String newText,
+            ResultCallback<Void> callback
+    ) {
+        if (commentId == null || commentId.isEmpty()
+                || newText == null || newText.trim().isEmpty()) {
+            callback.onError("Invalid comment or empty text");
+            return;
+        }
+
+        String currentUserId = FirebaseAuth.getInstance()
+                .getCurrentUser() != null
+                ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                : null;
+
+        if (currentUserId == null) {
+            callback.onError("Please sign in first");
+            return;
+        }
+
+        DocumentReference commentRef = firestore.collection("commentReview")
+                .document(commentId);
+
+        firestore.runTransaction(transaction -> {
+                    DocumentSnapshot snapshot = transaction.get(commentRef);
+
+                    if (!snapshot.exists()) {
+                        throw new IllegalStateException("Comment does not exist.");
+                    }
+
+                    String ownerId = snapshot.getString("userId");
+
+                    if (!currentUserId.equals(ownerId)) {
+                        throw new SecurityException("You can only edit your own comments.");
+                    }
+
+                    transaction.update(commentRef, "commentTxt", newText.trim());
+
+                    return null;
+
+                }).addOnSuccessListener(result -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+    }
+
+    // DELETE COMMENT - only the owner can delete
     public void deleteComment(
             String commentId,
             ResultCallback<Void> callback
     ) {
-        firestore.collection("commentReview")
-                .document(commentId)
-                .delete()
-                .addOnSuccessListener(callback::onSuccess)
+        if (commentId == null || commentId.isEmpty()) {
+            callback.onError("Invalid comment ID");
+            return;
+        }
+
+        String currentUserId = FirebaseAuth.getInstance()
+                .getCurrentUser() != null
+                ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                : null;
+
+        if (currentUserId == null) {
+            callback.onError("Please sign in first");
+            return;
+        }
+
+        DocumentReference commentRef = firestore.collection("commentReview")
+                .document(commentId);
+
+        firestore.runTransaction(transaction -> {
+                    DocumentSnapshot snapshot = transaction.get(commentRef);
+
+                    if (!snapshot.exists()) {
+                        throw new IllegalStateException("Comment does not exist.");
+                    }
+
+                    String ownerId = snapshot.getString("userId");
+
+                    if (!currentUserId.equals(ownerId)) {
+                        throw new SecurityException("You can only delete your own comments.");
+                    }
+
+                    transaction.delete(commentRef);
+
+                    return null;
+
+                }).addOnSuccessListener(result -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
