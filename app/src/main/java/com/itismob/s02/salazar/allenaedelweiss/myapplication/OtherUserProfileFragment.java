@@ -46,6 +46,7 @@ public class OtherUserProfileFragment extends Fragment {
 
     private BookRepository bookRepository;
     private String targetUserId;
+    private TextView tvUsername;
 
     // executor for image loading
     private final ExecutorService executorService = Executors.newFixedThreadPool(4);
@@ -67,9 +68,19 @@ public class OtherUserProfileFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        tvUsername = view.findViewById(R.id.tvUsername);
+
         if (getArguments() != null) {
             targetUserId = getArguments().getString("target_user_id");
+            if (targetUserId == null) targetUserId = getArguments().getString("username");
+            if (targetUserId == null) targetUserId = getArguments().getString("userId");
         }
+
+        if (targetUserId == null || targetUserId.isEmpty()) {
+            targetUserId = "deartheodosia";
+        }
+
+        updateUsernameDisplay(targetUserId);
 
         bookRepository = new BookRepository(OpenLibraryClient.getInstance(requireContext()));
 
@@ -116,6 +127,13 @@ public class OtherUserProfileFragment extends Fragment {
         }
     }
 
+    private void updateUsernameDisplay(String username) {
+        if (tvUsername != null && username != null && !username.isEmpty()) {
+            String formatted = username.startsWith("@") ? username : "@" + username;
+            tvUsername.setText(formatted);
+        }
+    }
+
     private void fetchUserData() {
         // 1. Fetch Recent Activity (Read Progress)
         bookRepository.getUserReadProgress(targetUserId, new BookRepository.ResultCallback<List<ReadProgress>>() {
@@ -138,6 +156,9 @@ public class OtherUserProfileFragment extends Fragment {
             public void onSuccess(List<BookReview> data) {
                 recentReviews.clear();
                 for (BookReview dbReview : data) {
+                    if (dbReview.username != null && !dbReview.username.isEmpty()) {
+                        updateUsernameDisplay(dbReview.username);
+                    }
                     Review rev = new Review(
                             dbReview.dateReviewed != null ? dbReview.dateReviewed.toDate().toString() : "Unknown Date",
                             dbReview.bookTitle,

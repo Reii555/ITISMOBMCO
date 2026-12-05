@@ -61,7 +61,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/inter_variablefont_opsz_wght"
-                android:text="\@otherusername"
+                tools:text="\@otherusername"
                 android:textAlignment="center"
                 android:textColor="#D9E9F7"
                 android:textSize="20sp" />

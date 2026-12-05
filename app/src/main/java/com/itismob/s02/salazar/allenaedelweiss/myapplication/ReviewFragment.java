@@ -136,6 +136,7 @@ public class ReviewFragment extends Fragment {
             String friendName = getArguments().getString("friend_name");
             if (friendName == null) friendName = getArguments().getString("username");
 
+            final String targetName = friendName;
             if (friendName != null && reviewByUsernameTv != null) {
                 reviewByUsernameTv.setText("Review by @" + friendName);
             }
@@ -143,7 +144,7 @@ public class ReviewFragment extends Fragment {
             if (reviewByUsernameTv != null) {
                 reviewByUsernameTv.setOnClickListener(v -> {
                     if (getActivity() instanceof HomeActivity) {
-                        ((HomeActivity) getActivity()).navigateFragment(new OtherUserProfileFragment(), true);
+                        ((HomeActivity) getActivity()).navigateFragment(OtherUserProfileFragment.newInstance(targetName), true);
                     }
                 });
             }
