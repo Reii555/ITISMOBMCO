@@ -89,34 +89,6 @@
             android:layout_marginTop="24dp"
             android:layout_marginBottom="16dp"/>
 
-        <!-- release date -->
-        <LinearLayout
-            android:id="@+id/optionReleaseDate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingHorizontal="24dp"
-            android:paddingVertical="16dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="?attr/selectableItemBackground">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Release date"
-                android:textColor="#F7F8FA"
-                android:textSize="16sp"/>
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text=">"
-                android:textColor="#A0A0A0"
-                android:textSize="18sp"/>
-        </LinearLayout>
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#334C66" android:layout_marginHorizontal="24dp"/>
-
         <!-- genre -->
         <LinearLayout
             android:id="@+id/optionGenre"
@@ -134,34 +106,6 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Genre"
-                android:textColor="#F7F8FA"
-                android:textSize="16sp"/>
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text=">"
-                android:textColor="#A0A0A0"
-                android:textSize="18sp"/>
-        </LinearLayout>
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#334C66" android:layout_marginHorizontal="24dp"/>
-
-        <!-- most popular -->
-        <LinearLayout
-            android:id="@+id/optionMostPopular"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingHorizontal="24dp"
-            android:paddingVertical="16dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="?attr/selectableItemBackground">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Most popular"
                 android:textColor="#F7F8FA"
                 android:textSize="16sp"/>
             <TextView

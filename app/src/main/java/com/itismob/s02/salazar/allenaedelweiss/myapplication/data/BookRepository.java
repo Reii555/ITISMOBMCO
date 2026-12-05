@@ -25,8 +25,10 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class BookRepository {
-    private static final String SEARCH_FIELDS = "key,title,author_name,cover_i,first_publish_year";
-
+    private static final String SEARCH_FIELDS =
+            "key,title,author_name,cover_i,first_publish_year," +
+                    "subject,ratings_average,ratings_count," +
+                    "want_to_read_count,currently_reading_count,already_read_count";
     private final OpenLibraryApi openLibraryApi;
     private final FirebaseFirestore firestore;
 
@@ -43,7 +45,8 @@ public class BookRepository {
     // 1. SEARCH: Open Library API + OkHttp 30-day cache
     public void searchBooks(String query, ResultCallback<List<SearchResponse.BookSearchDoc>> callback) {
         String cleaned = query != null ? query.trim() : "";
-        if (cleaned.length() < 2) {
+
+        if (cleaned.isEmpty()) {
             callback.onSuccess(Collections.emptyList());
             return;
         }
@@ -63,7 +66,10 @@ public class BookRepository {
                     }
 
                     @Override
-                    public void onFailure(@NonNull Call<SearchResponse> call, @NonNull Throwable t) {
+                    public void onFailure(
+                            @NonNull Call<SearchResponse> call,
+                            @NonNull Throwable t
+                    ) {
                         callback.onError("Network error: " + t.getLocalizedMessage());
                     }
                 });
@@ -143,28 +149,61 @@ public class BookRepository {
         firestore.runTransaction(transaction -> {
                     DocumentSnapshot bookSnap = transaction.get(bookRef);
 
-                    // Calculate new average rating on books/{bookId}
                     if (bookSnap.exists()) {
+                        // Update the existing book's average rating
                         Double currentRating = bookSnap.getDouble("rating");
                         Long currentCount = bookSnap.getLong("reviewCount");
+
                         float oldAvg = currentRating != null ? currentRating.floatValue() : 0f;
                         int oldCount = currentCount != null ? currentCount.intValue() : 0;
 
                         int newCount = oldCount + 1;
                         float newAvg = ((oldAvg * oldCount) + review.stars) / newCount;
-                        transaction.update(bookRef, "rating", newAvg, "reviewCount", newCount);
+
+                        transaction.update(
+                                bookRef,
+                                "rating", newAvg,
+                                "reviewCount", newCount
+                        );
+
+                    } else {
+                        // Create a new book document for its first rating
+                        BookDetail newBook = new BookDetail(
+                                review.bookId,
+                                review.bookTitle,
+                                review.bookAuthor,
+                                Collections.emptyList(),
+                                "",
+                                "",
+                                review.coverImage
+                        );
+
+                        newBook.rating = review.stars;
+                        newBook.reviewCount = 1;
+
+                        transaction.set(bookRef, newBook);
                     }
 
-                    // Write review & set readProgress status to "reviewed"
+                    // Write review and set readProgress status to "reviewed"
                     transaction.set(reviewRef, review);
+
                     ReadProgress progress = new ReadProgress(
-                            progressDocId, review.userId, review.bookId, "reviewed",
-                            review.bookTitle, review.bookAuthor, review.coverImage
+                            progressDocId,
+                            review.userId,
+                            review.bookId,
+                            "reviewed",
+                            review.bookTitle,
+                            review.bookAuthor,
+                            review.coverImage
                     );
+
                     transaction.set(progressRef, progress);
+
                     return review;
+
                 }).addOnSuccessListener(callback::onSuccess)
-                .addOnFailureListener(e -> callback.onError("Failed to post review: " + e.getLocalizedMessage()));
+                .addOnFailureListener(e ->
+                        callback.onError("Failed to post review: " + e.getLocalizedMessage()));
     }
 
     // 4. DASHBOARD & BOOK REVIEWS
@@ -624,15 +663,24 @@ public class BookRepository {
                 .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
     }
 
-    // 10. POPULAR BOOKS (queries books collection ordered by rating)
-    public void getPopularBooks(ResultCallback<List<BookDetail>> callback) {
+    // 10. HIGHEST RATED BOOKS (queries books collection ordered by rating)
+    public void getHighestRatedBooks(ResultCallback<List<BookDetail>> callback) {
         firestore.collection("books")
                 .orderBy("rating", Query.Direction.DESCENDING)
-                .limit(10)
+                .limit(20)
                 .get()
-                .addOnSuccessListener(snap -> callback.onSuccess(snap.toObjects(BookDetail.class)))
-                .addOnFailureListener(e -> callback.onError(e.getLocalizedMessage()));
+                .addOnSuccessListener(snap -> {
+                    List<BookDetail> books = snap.toObjects(BookDetail.class);
+
+                    // Only include books that have received reviews.
+                    books.removeIf(book -> book.reviewCount <= 0);
+
+                    callback.onSuccess(books);
+                })
+                .addOnFailureListener(e ->
+                        callback.onError(e.getLocalizedMessage()));
     }
+
 
     // 11. USER READ PROGRESS ("Continue Reading")
     public void getUserReadProgress(String userId, ResultCallback<List<ReadProgress>> callback) {

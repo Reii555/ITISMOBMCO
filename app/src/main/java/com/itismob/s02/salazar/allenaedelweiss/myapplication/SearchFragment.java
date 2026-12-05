@@ -21,22 +21,20 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookDetail;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.BookRepository;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.OpenLibraryClient;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.data.SearchResponse;
 import com.itismob.s02.salazar.allenaedelweiss.myapplication.models.Book;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 public class SearchFragment extends Fragment {
 
     private EditText searchInputET;
     private TextView searchTitleTv;
-    private LinearLayout optionReleaseDate;
     private LinearLayout optionGenre;
-    private LinearLayout optionMostPopular;
     private LinearLayout optionHighestRated;
     private LinearLayout browseSectionContainer;
     private RecyclerView rvSearchResults;
@@ -83,9 +81,7 @@ public class SearchFragment extends Fragment {
         allBooks.clear();
 
         searchInputET = view.findViewById(R.id.searchInputET);
-        optionReleaseDate = view.findViewById(R.id.optionReleaseDate);
         optionGenre = view.findViewById(R.id.optionGenre);
-        optionMostPopular = view.findViewById(R.id.optionMostPopular);
         optionHighestRated = view.findViewById(R.id.optionHighestRated);
         browseSectionContainer = view.findViewById(R.id.sectionContainerBrowse);
         rvSearchResults = view.findViewById(R.id.searchResultsRV);
@@ -168,9 +164,7 @@ public class SearchFragment extends Fragment {
             public void afterTextChanged(Editable s) {}
         });
 
-        optionReleaseDate.setOnClickListener(v -> handleBrowseCategory("Release date"));
         optionGenre.setOnClickListener(v -> handleBrowseCategory("Genre"));
-        optionMostPopular.setOnClickListener(v -> handleBrowseCategory("Most popular"));
         optionHighestRated.setOnClickListener(v -> handleBrowseCategory("Highest rated"));
     }
 
@@ -202,10 +196,10 @@ public class SearchFragment extends Fragment {
                             title,
                             author,
                             description,
-                            "General",
+                            doc.getPrimaryGenre(),
                             year,
-                            1000,
-                            0f,
+                            doc.getPopularity(),
+                            doc.getRating(),
                             R.drawable.the_maze_runner,
                             coverUrl
                     ));
@@ -239,64 +233,146 @@ public class SearchFragment extends Fragment {
         searchAdapter.updateData(matchingBooks);
     }
 
+
     private void handleBrowseCategory(String category) {
         switch (category) {
-            case "Release date":
-                showSortDialog("Select Release Order",
-                        new String[]{"Newest release first", "Oldest release first"},
-                        (dialog, which) -> {
-                            List<Book> sortedBooks = new ArrayList<>(allBooks);
-                            if (which == 0) {
-                                Collections.sort(sortedBooks, (b1, b2) -> Integer.compare(b2.getReleaseYear(), b1.getReleaseYear()));
-                            } else {
-                                Collections.sort(sortedBooks, (b1, b2) -> Integer.compare(b1.getReleaseYear(), b2.getReleaseYear()));
-                            }
-                            displayCategoryResults(sortedBooks);
-                        });
-                break;
-
             case "Genre":
-                showSortDialog("Sort Genres",
-                        new String[]{"Alphabetical (A - Z)", "Reverse Alphabetical (Z - A)"},
+                showSortDialog("Select Genre",
+                        new String[]{"Fantasy", "Romance", "Mystery",
+                                "Horror", "Science Fiction", "Thriller"},
                         (dialog, which) -> {
-                            List<Book> sortedBooks = new ArrayList<>(allBooks);
-                            if (which == 0) {
-                                Collections.sort(sortedBooks, (b1, b2) -> b1.getGenre().compareToIgnoreCase(b2.getGenre()));
-                            } else {
-                                Collections.sort(sortedBooks, (b1, b2) -> b2.getGenre().compareToIgnoreCase(b1.getGenre()));
-                            }
-                            displayCategoryResults(sortedBooks);
-                        });
-                break;
-
-            case "Most popular":
-                showSortDialog("Select Popularity Order",
-                        new String[]{"Most popular first (Descending)", "Least popular first (Ascending)"},
-                        (dialog, which) -> {
-                            List<Book> sortedBooks = new ArrayList<>(allBooks);
-                            if (which == 0) {
-                                Collections.sort(sortedBooks, (b1, b2) -> Integer.compare(b2.getPopularity(), b1.getPopularity()));
-                            } else {
-                                Collections.sort(sortedBooks, (b1, b2) -> Integer.compare(b1.getPopularity(), b2.getPopularity()));
-                            }
-                            displayCategoryResults(sortedBooks);
+                            String[] genres = {
+                                    "fantasy", "romance", "mystery",
+                                    "horror", "science_fiction", "thriller"
+                            };
+                            loadBrowseBooks("subject:" + genres[which], null);
                         });
                 break;
 
             case "Highest rated":
-                showSortDialog("Select Rating Order",
-                        new String[]{"Highest rated first (Descending)", "Lowest rated first (Ascending)"},
-                        (dialog, which) -> {
-                            List<Book> sortedBooks = new ArrayList<>(allBooks);
-                            if (which == 0) {
-                                Collections.sort(sortedBooks, (b1, b2) -> Float.compare(b2.getRating(), b1.getRating()));
-                            } else {
-                                Collections.sort(sortedBooks, (b1, b2) -> Float.compare(b1.getRating(), b2.getRating()));
+                browseSectionContainer.setVisibility(View.GONE);
+                rvSearchResults.setVisibility(View.VISIBLE);
+
+                bookRepository.getHighestRatedBooks(
+                        new BookRepository.ResultCallback<List<BookDetail>>() {
+                            @Override
+                            public void onSuccess(List<BookDetail> books) {
+                                if (!isAdded()) return;
+
+                                List<Book> highestRatedBooks = new ArrayList<>();
+
+                                for (BookDetail detail : books) {
+                                    String title = detail.title != null
+                                            ? detail.title : "Untitled";
+
+                                    String author = detail.author != null
+                                            ? detail.author : "Unknown Author";
+
+                                    String description = detail.description != null
+                                            ? detail.description : "No description available.";
+
+                                    String genre = (detail.genre != null && !detail.genre.isEmpty())
+                                            ? detail.genre.get(0) : "Unknown";
+
+                                    String coverUrl = detail.coverImage;
+
+                                    int year = 0;
+                                    if (detail.publishDate != null) {
+                                        java.util.regex.Matcher matcher =
+                                                java.util.regex.Pattern.compile("\\d{4}")
+                                                        .matcher(detail.publishDate);
+
+                                        if (matcher.find()) {
+                                            year = Integer.parseInt(matcher.group());
+                                        }
+                                    }
+
+                                    highestRatedBooks.add(new Book(
+                                            detail.bookId,
+                                            title,
+                                            author,
+                                            description,
+                                            genre,
+                                            year,
+                                            detail.reviewCount,
+                                            detail.rating,
+                                            R.drawable.the_maze_runner,
+                                            coverUrl
+                                    ));
+                                }
+
+                                displayCategoryResults(highestRatedBooks);
+
+                                if (highestRatedBooks.isEmpty()) {
+                                    android.widget.Toast.makeText(
+                                            requireContext(),
+                                            "No rated books found yet.",
+                                            android.widget.Toast.LENGTH_SHORT
+                                    ).show();
+                                }
                             }
-                            displayCategoryResults(sortedBooks);
-                        });
+
+                            @Override
+                            public void onError(String message) {
+                                if (!isAdded()) return;
+
+                                android.widget.Toast.makeText(
+                                        requireContext(),
+                                        "Failed to load highest-rated books: " + message,
+                                        android.widget.Toast.LENGTH_LONG
+                                ).show();
+                            }
+                        }
+                );
                 break;
         }
+    }
+
+
+    private void loadBrowseBooks(String query, String sort) {
+        browseSectionContainer.setVisibility(View.GONE);
+        rvSearchResults.setVisibility(View.VISIBLE);
+
+        bookRepository.searchBooks(
+                query,
+                new BookRepository.ResultCallback<List<SearchResponse.BookSearchDoc>>() {
+                    @Override
+                    public void onSuccess(List<SearchResponse.BookSearchDoc> docs) {
+                        if (!isAdded()) return;
+
+                        List<Book> books = new ArrayList<>();
+
+                        for (SearchResponse.BookSearchDoc doc : docs) {
+                            String title = doc.title != null ? doc.title : "Untitled";
+                            String author = doc.getPrimaryAuthor();
+                            int year = doc.firstPublishYear != null
+                                    ? doc.firstPublishYear : 0;
+
+                            books.add(new Book(
+                                    null,
+                                    title,
+                                    author,
+                                    "First published in " + year,
+                                    doc.getPrimaryGenre(),
+                                    year,
+                                    doc.getPopularity(),
+                                    doc.getRating(),
+                                    R.drawable.the_maze_runner,
+                                    doc.buildCoverUrl("M")
+                            ));
+                        }
+
+                        searchAdapter.updateData(books);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (!isAdded()) return;
+
+                        searchAdapter.updateData(new ArrayList<>());
+                    }
+                }
+        );
     }
 
     private void showSortDialog(String title, String[] options, DialogInterface.OnClickListener listener) {
